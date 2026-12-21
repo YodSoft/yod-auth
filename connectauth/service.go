@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"time"
 
 	"connectrpc.com/connect"
@@ -261,6 +262,73 @@ func (a *authService) SignOutEverywhere(ctx context.Context, _ *connect.Request[
 		resp.Header().Add("Set-Cookie", a.s.clearCookie())
 	}
 	return resp, nil
+}
+
+func (a *authService) requireOAuth(ctx context.Context) (yodauth.Principal, error) {
+	if a.s.oauth == nil {
+		return yodauth.Principal{}, connect.NewError(connect.CodeUnimplemented, errors.New("the OAuth server is not configured"))
+	}
+	p, err := yodauth.RequirePrincipal(ctx)
+	if err != nil {
+		return yodauth.Principal{}, toConnect(err)
+	}
+	return p, nil
+}
+
+func (a *authService) GetOAuthRequest(ctx context.Context, req *connect.Request[yodauthv1.GetOAuthRequestRequest]) (*connect.Response[yodauthv1.GetOAuthRequestResponse], error) {
+	if _, err := a.requireOAuth(ctx); err != nil {
+		return nil, err
+	}
+	info, err := a.s.oauth.Request(ctx, req.Msg.GetRequestId(), a.s.oauth.BindingFrom(req.Header()))
+	if err != nil {
+		return nil, toConnect(err)
+	}
+	return connect.NewResponse(&yodauthv1.GetOAuthRequestResponse{
+		ClientName: info.ClientName, ClientId: info.ClientID, RedirectUri: info.RedirectURI,
+		Loopback: info.Loopback, Scopes: info.Scopes, Resource: info.Resource,
+	}), nil
+}
+
+func (a *authService) DecideOAuthRequest(ctx context.Context, req *connect.Request[yodauthv1.DecideOAuthRequestRequest]) (*connect.Response[yodauthv1.DecideOAuthRequestResponse], error) {
+	p, err := a.requireOAuth(ctx)
+	if err != nil {
+		return nil, err
+	}
+	next, err := a.s.oauth.Decide(ctx, p, req.Msg.GetRequestId(), a.s.oauth.BindingFrom(req.Header()), req.Msg.GetAllow(), req.Msg.GetScopes())
+	if err != nil {
+		return nil, toConnect(err)
+	}
+	return connect.NewResponse(&yodauthv1.DecideOAuthRequestResponse{RedirectUrl: next}), nil
+}
+
+func (a *authService) ListGrants(ctx context.Context, _ *connect.Request[yodauthv1.ListGrantsRequest]) (*connect.Response[yodauthv1.ListGrantsResponse], error) {
+	p, err := a.requireOAuth(ctx)
+	if err != nil {
+		return nil, err
+	}
+	grants, err := a.s.oauth.Grants(ctx, p.Subject)
+	if err != nil {
+		return nil, toConnect(err)
+	}
+	out := &yodauthv1.ListGrantsResponse{}
+	for _, g := range grants {
+		out.Grants = append(out.Grants, &yodauthv1.Grant{
+			Id: g.ID, ClientId: g.ClientID, ClientName: g.ClientName, Resource: g.Resource,
+			Scopes: g.Scopes, CreatedAt: ts(g.CreatedAt), LastUsedAt: ts(g.LastUsedAt),
+		})
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (a *authService) RevokeGrant(ctx context.Context, req *connect.Request[yodauthv1.RevokeGrantRequest]) (*connect.Response[yodauthv1.RevokeGrantResponse], error) {
+	p, err := a.requireOAuth(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.s.oauth.RevokeGrant(ctx, p.Subject, req.Msg.GetGrantId()); err != nil {
+		return nil, toConnect(err)
+	}
+	return connect.NewResponse(&yodauthv1.RevokeGrantResponse{}), nil
 }
 
 func subjectToProto(s yodauth.Subject) *yodauthv1.Subject {

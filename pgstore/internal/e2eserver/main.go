@@ -23,6 +23,7 @@ import (
 	yodauth "github.com/YodSoft/yod-auth"
 	"github.com/YodSoft/yod-auth/connectauth"
 	"github.com/YodSoft/yod-auth/emaillink"
+	"github.com/YodSoft/yod-auth/mcpoauth"
 	"github.com/YodSoft/yod-auth/pgstore"
 	"github.com/YodSoft/yod-auth/session"
 	"github.com/YodSoft/yod-auth/store"
@@ -82,6 +83,11 @@ func main() {
 		log.Fatal(err)
 	}
 	out := &outbox{last: map[string]yodauth.LinkMail{}}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		log.Fatal(err)
+	}
+	base := "http://" + ln.Addr().String()
 	srv, err := connectauth.New(connectauth.Config{
 		Store:   s,
 		Session: session.Config{Prefix: "exs"},
@@ -92,6 +98,15 @@ func main() {
 		AppOrigins: []string{"https://app.example.com"},
 		ClientIP:   connectauth.PeerIP,
 		Fallback:   fallback{legacy.ID},
+		OAuth: &mcpoauth.Config{
+			Issuer: base, Resource: base + "/mcp", ConsentURL: "https://app.example.com/connect",
+			Clients: []mcpoauth.Client{{
+				Name: "Example Assistant", ClientID: "https://assistant.example.net/client.json",
+				RedirectURIs: []string{"https://assistant.example.net/callback"},
+			}},
+			Scopes:       []string{"read", "operate"},
+			AccessPrefix: "exa", RefreshPrefix: "exr",
+		},
 	})
 	if err != nil {
 		log.Fatal(err)
@@ -99,12 +114,24 @@ func main() {
 	mux := http.NewServeMux()
 	mux.Handle(srv.Handler())
 	mux.HandleFunc("GET /test/mail", out.serveHTTP)
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		log.Fatal(err)
-	}
-	fmt.Printf("http://%s\n", ln.Addr())
-	log.Fatal(http.Serve(ln, srv.Middleware(mux)))
+	api := srv.Middleware(mux)
+	oauth := srv.OAuth().Handler()
+	// The MCP endpoint answers with the caller's subject: enough to see the guard work.
+	mcp := srv.OAuth().Guard("read", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p, _ := yodauth.PrincipalFrom(r.Context())
+		fmt.Fprint(w, p.Subject)
+	}))
+	fmt.Println(base)
+	log.Fatal(http.Serve(ln, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/mcp":
+			mcp.ServeHTTP(w, r)
+		case strings.HasPrefix(r.URL.Path, "/oauth/"), strings.HasPrefix(r.URL.Path, "/.well-known/"):
+			oauth.ServeHTTP(w, r)
+		default:
+			api.ServeHTTP(w, r)
+		}
+	})))
 }
 
 func openStore(ctx context.Context) (store.Store, error) {
@@ -133,6 +160,6 @@ func openStore(ctx context.Context) (store.Store, error) {
 	if err := pgstore.Migrate(ctx, pool); err != nil {
 		return store.Store{}, err
 	}
-	log.Printf("pgstore in schema %s", strings.TrimSpace(schema))
+	log.Printf("pgstore in schema %s", schema)
 	return pgstore.New(pool), nil
 }

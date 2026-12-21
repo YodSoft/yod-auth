@@ -214,4 +214,78 @@ extension type AuthServiceClient (connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// GetOAuthRequest returns what an assistant asks for, for the product's consent screen. It
+  /// decides nothing. The request must have been started in the same browser.
+  Future<yodauthv1auth.GetOAuthRequestResponse> getOAuthRequest(
+    yodauthv1auth.GetOAuthRequestRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.AuthService.getOAuthRequest,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// DecideOAuthRequest allows or denies an assistant's request, once, and returns the URL the
+  /// browser must go to next. Allowing needs a recent sign-in.
+  Future<yodauthv1auth.DecideOAuthRequestResponse> decideOAuthRequest(
+    yodauthv1auth.DecideOAuthRequestRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.AuthService.decideOAuthRequest,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// ListGrants returns the caller's connected assistants, oldest first.
+  Future<yodauthv1auth.ListGrantsResponse> listGrants(
+    yodauthv1auth.ListGrantsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.AuthService.listGrants,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// RevokeGrant disconnects one of the caller's assistants at once.
+  Future<yodauthv1auth.RevokeGrantResponse> revokeGrant(
+    yodauthv1auth.RevokeGrantRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.AuthService.revokeGrant,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }

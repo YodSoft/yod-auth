@@ -51,22 +51,29 @@ func New(db DB, opts ...Option) store.Store {
 		Passwords:  (*passwords)(p),
 		Ephemeral:  (*ephemeral)(p),
 		Limiter:    (*limiter)(p),
+
+		OAuthGrants: (*grants)(p),
 	}
 }
 
-// Sweep deletes up to batch expired ephemeral rows and finished rate windows, and reports how
-// many it deleted. Schedule it; correctness does not depend on it.
+// Sweep deletes up to batch expired rows of each kind (ephemeral state, finished rate windows,
+// expired OAuth tokens), and reports how many it deleted. Schedule it; correctness does not
+// depend on it.
 func Sweep(ctx context.Context, db DB, batch int) (int64, error) {
 	now := time.Now()
-	a, err := db.Exec(ctx, `DELETE FROM yodauth_ephemeral WHERE key IN (SELECT key FROM yodauth_ephemeral WHERE expires_at <= $1 LIMIT $2)`, now, batch)
-	if err != nil {
-		return 0, err
+	var total int64
+	for _, sql := range []string{
+		`DELETE FROM yodauth_ephemeral WHERE key IN (SELECT key FROM yodauth_ephemeral WHERE expires_at <= $1 LIMIT $2)`,
+		`DELETE FROM yodauth_limits WHERE key IN (SELECT key FROM yodauth_limits WHERE window_end <= $1 LIMIT $2)`,
+		`DELETE FROM yodauth_oauth_tokens WHERE hash IN (SELECT hash FROM yodauth_oauth_tokens WHERE expires_at <= $1 LIMIT $2)`,
+	} {
+		tag, err := db.Exec(ctx, sql, now, batch)
+		if err != nil {
+			return total, err
+		}
+		total += tag.RowsAffected()
 	}
-	b, err := db.Exec(ctx, `DELETE FROM yodauth_limits WHERE key IN (SELECT key FROM yodauth_limits WHERE window_end <= $1 LIMIT $2)`, now, batch)
-	if err != nil {
-		return a.RowsAffected(), err
-	}
-	return a.RowsAffected() + b.RowsAffected(), nil
+	return total, nil
 }
 
 type pg struct {
@@ -412,4 +419,136 @@ func (p *limiter) Allow(ctx context.Context, key string, r store.Rule) (bool, ti
 		return false, end.Sub(now), nil
 	}
 	return true, 0, nil
+}
+
+type grants pg
+
+const grantCols = `g.id, g.subject_id, g.client_id, g.resource, g.scopes, g.created_at, g.last_used_at, g.revoked_at, g.revoked_reason`
+
+func scanGrant(dest ...any) func(row pgx.Row) (store.GrantRow, error) {
+	return func(row pgx.Row) (store.GrantRow, error) {
+		var g store.GrantRow
+		var revoked *time.Time
+		err := row.Scan(append([]any{&g.ID, &g.SubjectID, &g.ClientID, &g.Resource, &g.Scopes, &g.CreatedAt, &g.LastUsedAt, &revoked, &g.RevokedReason}, dest...)...)
+		g.RevokedAt = timeOf(revoked)
+		return g, err
+	}
+}
+
+func (p *grants) Create(ctx context.Context, g store.GrantRow, access, refresh store.TokenRow) error {
+	return (*txs)(p).InTx(ctx, func(ctx context.Context) error {
+		q := (*pg)(p).q(ctx)
+		if _, err := q.Exec(ctx,
+			`INSERT INTO yodauth_grants (id, subject_id, client_id, resource, scopes, created_at, last_used_at) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+			g.ID, g.SubjectID, g.ClientID, g.Resource, g.Scopes, g.CreatedAt, g.LastUsedAt); err != nil {
+			return mapErr(err)
+		}
+		return insertTokens(ctx, q, g.ID, access, refresh)
+	})
+}
+
+func insertTokens(ctx context.Context, q querier, grantID string, access, refresh store.TokenRow) error {
+	_, err := q.Exec(ctx,
+		`INSERT INTO yodauth_oauth_tokens (hash, grant_id, refresh, expires_at) VALUES ($1, $3, false, $2), ($4, $3, true, $5)`,
+		access.Hash, access.ExpiresAt, grantID, refresh.Hash, refresh.ExpiresAt)
+	return mapErr(err)
+}
+
+func (p *grants) ByAccessHash(ctx context.Context, hash []byte) (*store.TokenRow, *store.GrantRow, error) {
+	t := store.TokenRow{Hash: hash}
+	g, err := scanGrant(&t.ExpiresAt)((*pg)(p).q(ctx).QueryRow(ctx,
+		`SELECT `+grantCols+`, t.expires_at FROM yodauth_oauth_tokens t JOIN yodauth_grants g ON g.id = t.grant_id
+		 WHERE t.hash = $1 AND NOT t.refresh AND t.expires_at > $2`, hash, p.now()))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	t.GrantID = g.ID
+	return &t, &g, nil
+}
+
+func (p *grants) Rotate(ctx context.Context, old []byte, next store.RotationRow) (store.RotateResult, error) {
+	var res store.RotateResult
+	err := (*txs)(p).InTx(ctx, func(ctx context.Context) error {
+		q := (*pg)(p).q(ctx)
+		var usedAt *time.Time
+		var sealed []byte
+		// FOR UPDATE makes a concurrent Rotate wait for this one's commit and then see the row as
+		// it left it: used, with the sealed answer. That is what the grace window depends on.
+		g, err := scanGrant(&usedAt, &sealed)(q.QueryRow(ctx,
+			`SELECT `+grantCols+`, t.used_at, t.sealed FROM yodauth_oauth_tokens t JOIN yodauth_grants g ON g.id = t.grant_id
+			 WHERE t.hash = $1 AND t.refresh AND t.expires_at > $2 FOR UPDATE OF t`, old, p.now()))
+		if errors.Is(err, pgx.ErrNoRows) {
+			res = store.RotateResult{Outcome: store.RotateNotFound}
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if g.Revoked() {
+			res = store.RotateResult{Outcome: store.RotateNotFound}
+			return nil
+		}
+		res = store.RotateResult{Grant: g}
+		switch {
+		case g.ClientID != next.ClientID || g.Resource != next.Resource:
+			res.Outcome = store.RotateMismatch
+			return nil
+		case usedAt != nil:
+			res.Outcome, res.UsedAt, res.Sealed = store.RotateReused, *usedAt, sealed
+			return nil
+		}
+		if _, err := q.Exec(ctx, `UPDATE yodauth_oauth_tokens SET used_at = $2, sealed = $3 WHERE hash = $1`, old, next.At, next.Sealed); err != nil {
+			return err
+		}
+		if err := insertTokens(ctx, q, g.ID, next.Access, next.Refresh); err != nil {
+			return err
+		}
+		if _, err := q.Exec(ctx, `UPDATE yodauth_grants SET last_used_at = $2 WHERE id = $1`, g.ID, next.At); err != nil {
+			return err
+		}
+		res.Outcome, res.Grant.LastUsedAt = store.RotateRotated, next.At
+		return nil
+	})
+	if err != nil {
+		return store.RotateResult{}, err
+	}
+	return res, nil
+}
+
+func (p *grants) Revoke(ctx context.Context, subjectID, grantID, reason string, at time.Time) (bool, error) {
+	tag, err := (*pg)(p).q(ctx).Exec(ctx,
+		`UPDATE yodauth_grants SET revoked_at = $3, revoked_reason = $4 WHERE id = $1 AND subject_id = $2 AND revoked_at IS NULL`,
+		grantID, subjectID, at, reason)
+	return err == nil && tag.RowsAffected() > 0, err
+}
+
+func (p *grants) RevokeAllFor(ctx context.Context, subjectID, reason string, at time.Time) (int, error) {
+	tag, err := (*pg)(p).q(ctx).Exec(ctx,
+		`UPDATE yodauth_grants SET revoked_at = $2, revoked_reason = $3 WHERE subject_id = $1 AND revoked_at IS NULL`,
+		subjectID, at, reason)
+	if err != nil {
+		return 0, err
+	}
+	return int(tag.RowsAffected()), nil
+}
+
+func (p *grants) ListFor(ctx context.Context, subjectID string) ([]store.GrantRow, error) {
+	rows, err := (*pg)(p).q(ctx).Query(ctx,
+		`SELECT `+grantCols+` FROM yodauth_grants g WHERE g.subject_id = $1 AND g.revoked_at IS NULL`, subjectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []store.GrantRow
+	for rows.Next() {
+		g, err := scanGrant()(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, g)
+	}
+	return out, rows.Err()
 }

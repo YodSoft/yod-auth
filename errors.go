@@ -25,6 +25,9 @@ const (
 	ReasonStaleSignIn         Reason = 11
 	ReasonAssistantRefused    Reason = 12
 	ReasonUnavailable         Reason = 13
+	// ReasonRequestGone: an assistant's authorization request is unknown, decided, expired, or
+	// was started in another browser.
+	ReasonRequestGone Reason = 14
 )
 
 var reasonNames = map[Reason]string{
@@ -42,6 +45,7 @@ var reasonNames = map[Reason]string{
 	ReasonStaleSignIn:         "stale_sign_in",
 	ReasonAssistantRefused:    "assistant_refused",
 	ReasonUnavailable:         "unavailable",
+	ReasonRequestGone:         "request_gone",
 }
 
 func (r Reason) String() string {
@@ -89,6 +93,8 @@ var (
 	// ErrUnavailable means the library can answer nothing safe right now, e.g. its HTTP
 	// middleware is not mounted, so the client address needed for rate limits is unknown.
 	ErrUnavailable = &Error{Reason: ReasonUnavailable}
+	// ErrRequestGone: see ReasonRequestGone. The consent screen asks the assistant to start over.
+	ErrRequestGone = &Error{Reason: ReasonRequestGone}
 )
 
 // RateLimited returns an ErrRateLimited carrying when to retry.

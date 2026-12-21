@@ -111,9 +111,46 @@ final class YodAuth {
   Future<void> signOutEverywhere() =>
       _clearing(() => client.signOutEverywhere(SignOutEverywhereRequest()));
 
+  /// What an assistant asks for, for the consent screen. On the web the browser sends the
+  /// binding cookie that ties the request to it; a request started in another browser fails
+  /// with [Failure_Reason.REASON_REQUEST_GONE].
+  Future<GetOAuthRequestResponse> oauthRequest(String requestId) =>
+      client.getOAuthRequest(GetOAuthRequestRequest(requestId: requestId));
+
+  /// Allows or denies an assistant's request, once. Navigate the browser to the returned URL
+  /// (a top-level navigation, e.g. `window.location`): it completes the flow. Allowing needs a
+  /// recent sign-in; [scopes], when given, narrow the requested ones.
+  Future<Uri> decideOAuthRequest(
+    String requestId, {
+    required bool allow,
+    List<String> scopes = const [],
+  }) async {
+    final res = await client.decideOAuthRequest(
+      DecideOAuthRequestRequest(
+        requestId: requestId,
+        allow: allow,
+        scopes: scopes,
+      ),
+    );
+    return Uri.parse(res.redirectUrl);
+  }
+
+  /// The person's connected assistants, oldest first.
+  Future<List<Grant>> listGrants() async =>
+      (await client.listGrants(ListGrantsRequest())).grants;
+
+  /// Disconnects an assistant at once.
+  Future<void> revokeGrant(String grantId) async {
+    await client.revokeGrant(RevokeGrantRequest(grantId: grantId));
+  }
+
   /// Whether an error means the person must sign in again.
   static bool isSignedOut(Object error) =>
       error is ConnectException && error.code == Code.unauthenticated;
+
+  /// Whether an error means the assistant must start its request over.
+  static bool isRequestGone(Object error) =>
+      reasonOf(error) == Failure_Reason.REASON_REQUEST_GONE;
 
   /// Whether an error means the link or short code must be requested again.
   static bool isLinkGone(Object error) =>

@@ -51,6 +51,20 @@ service AuthService {
 
   // SignOutEverywhere ends every session of the caller and revokes every assistant grant.
   rpc SignOutEverywhere(SignOutEverywhereRequest) returns (SignOutEverywhereResponse);
+
+  // GetOAuthRequest returns what an assistant asks for, for the product's consent screen. It
+  // decides nothing. The request must have been started in the same browser.
+  rpc GetOAuthRequest(GetOAuthRequestRequest) returns (GetOAuthRequestResponse);
+
+  // DecideOAuthRequest allows or denies an assistant's request, once, and returns the URL the
+  // browser must go to next. Allowing needs a recent sign-in.
+  rpc DecideOAuthRequest(DecideOAuthRequestRequest) returns (DecideOAuthRequestResponse);
+
+  // ListGrants returns the caller's connected assistants, oldest first.
+  rpc ListGrants(ListGrantsRequest) returns (ListGrantsResponse);
+
+  // RevokeGrant disconnects one of the caller's assistants at once.
+  rpc RevokeGrant(RevokeGrantRequest) returns (RevokeGrantResponse);
 }
 
 enum LinkPurpose {
@@ -179,6 +193,55 @@ message SignOutEverywhereRequest {}
 
 message SignOutEverywhereResponse {}
 
+message GetOAuthRequestRequest {
+  string request_id = 1;
+}
+
+message GetOAuthRequestResponse {
+  string client_name = 1;
+  string client_id = 2;
+  string redirect_uri = 3;
+  // The code goes to a program on this computer (a loopback redirect).
+  bool loopback = 4;
+  repeated string scopes = 5;
+  string resource = 6;
+}
+
+message DecideOAuthRequestRequest {
+  string request_id = 1;
+  bool allow = 2;
+  // A subset of the requested scopes; empty grants all of them.
+  repeated string scopes = 3;
+}
+
+message DecideOAuthRequestResponse {
+  // Send the browser here (a top-level navigation): it completes the flow.
+  string redirect_url = 1;
+}
+
+message Grant {
+  string id = 1;
+  string client_id = 2;
+  // Empty when the client is no longer on the product's allowlist.
+  string client_name = 3;
+  string resource = 4;
+  repeated string scopes = 5;
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp last_used_at = 7;
+}
+
+message ListGrantsRequest {}
+
+message ListGrantsResponse {
+  repeated Grant grants = 1;
+}
+
+message RevokeGrantRequest {
+  string grant_id = 1;
+}
+
+message RevokeGrantResponse {}
+
 // Failure is the error detail of every failed call.
 message Failure {
   enum Reason {
@@ -199,6 +262,9 @@ message Failure {
     // An assistant's token may not call this.
     REASON_ASSISTANT_REFUSED = 12;
     REASON_UNAVAILABLE = 13;
+    // The assistant's request is unknown, decided, expired, or from another browser. The
+    // assistant must start over.
+    REASON_REQUEST_GONE = 14;
   }
   Reason reason = 1;
   // Set with REASON_RATE_LIMITED.

@@ -1687,6 +1687,642 @@ class SignOutEverywhereResponse extends $pb.GeneratedMessage {
   static SignOutEverywhereResponse? _defaultInstance;
 }
 
+class GetOAuthRequestRequest extends $pb.GeneratedMessage {
+  factory GetOAuthRequestRequest({
+    $core.String? requestId,
+  }) {
+    final result = GetOAuthRequestRequest._();
+    if (requestId != null) result.requestId = requestId;
+    return result;
+  }
+
+  GetOAuthRequestRequest._();
+
+  factory GetOAuthRequestRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetOAuthRequestRequest()..mergeFromBuffer(data, registry);
+  factory GetOAuthRequestRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetOAuthRequestRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetOAuthRequestRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: GetOAuthRequestRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'requestId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetOAuthRequestRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetOAuthRequestRequest copyWith(
+          void Function(GetOAuthRequestRequest) updates) =>
+      super.copyWith((message) => updates(message as GetOAuthRequestRequest))
+          as GetOAuthRequestRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetOAuthRequestRequest() / GetOAuthRequestRequest.new instead')
+  static GetOAuthRequestRequest create() => GetOAuthRequestRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetOAuthRequestRequest._();
+  @$core.override
+  GetOAuthRequestRequest createEmptyInstance() => GetOAuthRequestRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetOAuthRequestRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetOAuthRequestRequest>(
+          GetOAuthRequestRequest.$_createMessage);
+  static GetOAuthRequestRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get requestId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set requestId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRequestId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRequestId() => $_clearField(1);
+}
+
+class GetOAuthRequestResponse extends $pb.GeneratedMessage {
+  factory GetOAuthRequestResponse({
+    $core.String? clientName,
+    $core.String? clientId,
+    $core.String? redirectUri,
+    $core.bool? loopback,
+    $core.Iterable<$core.String>? scopes,
+    $core.String? resource,
+  }) {
+    final result = GetOAuthRequestResponse._();
+    if (clientName != null) result.clientName = clientName;
+    if (clientId != null) result.clientId = clientId;
+    if (redirectUri != null) result.redirectUri = redirectUri;
+    if (loopback != null) result.loopback = loopback;
+    if (scopes != null) result.scopes.addAll(scopes);
+    if (resource != null) result.resource = resource;
+    return result;
+  }
+
+  GetOAuthRequestResponse._();
+
+  factory GetOAuthRequestResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetOAuthRequestResponse()..mergeFromBuffer(data, registry);
+  factory GetOAuthRequestResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetOAuthRequestResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetOAuthRequestResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: GetOAuthRequestResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'clientName')
+    ..aOS(2, _omitFieldNames ? '' : 'clientId')
+    ..aOS(3, _omitFieldNames ? '' : 'redirectUri')
+    ..aOB(4, _omitFieldNames ? '' : 'loopback')
+    ..pPS(5, _omitFieldNames ? '' : 'scopes')
+    ..aOS(6, _omitFieldNames ? '' : 'resource')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetOAuthRequestResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetOAuthRequestResponse copyWith(
+          void Function(GetOAuthRequestResponse) updates) =>
+      super.copyWith((message) => updates(message as GetOAuthRequestResponse))
+          as GetOAuthRequestResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetOAuthRequestResponse() / GetOAuthRequestResponse.new instead')
+  static GetOAuthRequestResponse create() => GetOAuthRequestResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetOAuthRequestResponse._();
+  @$core.override
+  GetOAuthRequestResponse createEmptyInstance() => GetOAuthRequestResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetOAuthRequestResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetOAuthRequestResponse>(
+          GetOAuthRequestResponse.$_createMessage);
+  static GetOAuthRequestResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get clientName => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set clientName($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasClientName() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearClientName() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get clientId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set clientId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasClientId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearClientId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get redirectUri => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set redirectUri($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRedirectUri() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRedirectUri() => $_clearField(3);
+
+  /// The code goes to a program on this computer (a loopback redirect).
+  @$pb.TagNumber(4)
+  $core.bool get loopback => $_getBF(3);
+  @$pb.TagNumber(4)
+  set loopback($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasLoopback() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearLoopback() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $pb.PbList<$core.String> get scopes => $_getList(4);
+
+  @$pb.TagNumber(6)
+  $core.String get resource => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set resource($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasResource() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearResource() => $_clearField(6);
+}
+
+class DecideOAuthRequestRequest extends $pb.GeneratedMessage {
+  factory DecideOAuthRequestRequest({
+    $core.String? requestId,
+    $core.bool? allow,
+    $core.Iterable<$core.String>? scopes,
+  }) {
+    final result = DecideOAuthRequestRequest._();
+    if (requestId != null) result.requestId = requestId;
+    if (allow != null) result.allow = allow;
+    if (scopes != null) result.scopes.addAll(scopes);
+    return result;
+  }
+
+  DecideOAuthRequestRequest._();
+
+  factory DecideOAuthRequestRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DecideOAuthRequestRequest()..mergeFromBuffer(data, registry);
+  factory DecideOAuthRequestRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DecideOAuthRequestRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DecideOAuthRequestRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: DecideOAuthRequestRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'requestId')
+    ..aOB(2, _omitFieldNames ? '' : 'allow')
+    ..pPS(3, _omitFieldNames ? '' : 'scopes')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DecideOAuthRequestRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DecideOAuthRequestRequest copyWith(
+          void Function(DecideOAuthRequestRequest) updates) =>
+      super.copyWith((message) => updates(message as DecideOAuthRequestRequest))
+          as DecideOAuthRequestRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DecideOAuthRequestRequest() / DecideOAuthRequestRequest.new instead')
+  static DecideOAuthRequestRequest create() => DecideOAuthRequestRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      DecideOAuthRequestRequest._();
+  @$core.override
+  DecideOAuthRequestRequest createEmptyInstance() =>
+      DecideOAuthRequestRequest._();
+  @$core.pragma('dart2js:noInline')
+  static DecideOAuthRequestRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DecideOAuthRequestRequest>(
+          DecideOAuthRequestRequest.$_createMessage);
+  static DecideOAuthRequestRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get requestId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set requestId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRequestId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRequestId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get allow => $_getBF(1);
+  @$pb.TagNumber(2)
+  set allow($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAllow() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAllow() => $_clearField(2);
+
+  /// A subset of the requested scopes; empty grants all of them.
+  @$pb.TagNumber(3)
+  $pb.PbList<$core.String> get scopes => $_getList(2);
+}
+
+class DecideOAuthRequestResponse extends $pb.GeneratedMessage {
+  factory DecideOAuthRequestResponse({
+    $core.String? redirectUrl,
+  }) {
+    final result = DecideOAuthRequestResponse._();
+    if (redirectUrl != null) result.redirectUrl = redirectUrl;
+    return result;
+  }
+
+  DecideOAuthRequestResponse._();
+
+  factory DecideOAuthRequestResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DecideOAuthRequestResponse()..mergeFromBuffer(data, registry);
+  factory DecideOAuthRequestResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DecideOAuthRequestResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DecideOAuthRequestResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: DecideOAuthRequestResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'redirectUrl')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DecideOAuthRequestResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DecideOAuthRequestResponse copyWith(
+          void Function(DecideOAuthRequestResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as DecideOAuthRequestResponse))
+          as DecideOAuthRequestResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DecideOAuthRequestResponse() / DecideOAuthRequestResponse.new instead')
+  static DecideOAuthRequestResponse create() => DecideOAuthRequestResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      DecideOAuthRequestResponse._();
+  @$core.override
+  DecideOAuthRequestResponse createEmptyInstance() =>
+      DecideOAuthRequestResponse._();
+  @$core.pragma('dart2js:noInline')
+  static DecideOAuthRequestResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DecideOAuthRequestResponse>(
+          DecideOAuthRequestResponse.$_createMessage);
+  static DecideOAuthRequestResponse? _defaultInstance;
+
+  /// Send the browser here (a top-level navigation): it completes the flow.
+  @$pb.TagNumber(1)
+  $core.String get redirectUrl => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set redirectUrl($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRedirectUrl() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRedirectUrl() => $_clearField(1);
+}
+
+class Grant extends $pb.GeneratedMessage {
+  factory Grant({
+    $core.String? id,
+    $core.String? clientId,
+    $core.String? clientName,
+    $core.String? resource,
+    $core.Iterable<$core.String>? scopes,
+    $0.Timestamp? createdAt,
+    $0.Timestamp? lastUsedAt,
+  }) {
+    final result = Grant._();
+    if (id != null) result.id = id;
+    if (clientId != null) result.clientId = clientId;
+    if (clientName != null) result.clientName = clientName;
+    if (resource != null) result.resource = resource;
+    if (scopes != null) result.scopes.addAll(scopes);
+    if (createdAt != null) result.createdAt = createdAt;
+    if (lastUsedAt != null) result.lastUsedAt = lastUsedAt;
+    return result;
+  }
+
+  Grant._();
+
+  factory Grant.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Grant()..mergeFromBuffer(data, registry);
+  factory Grant.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Grant()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'Grant',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: Grant.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..aOS(2, _omitFieldNames ? '' : 'clientId')
+    ..aOS(3, _omitFieldNames ? '' : 'clientName')
+    ..aOS(4, _omitFieldNames ? '' : 'resource')
+    ..pPS(5, _omitFieldNames ? '' : 'scopes')
+    ..aOM<$0.Timestamp>(6, _omitFieldNames ? '' : 'createdAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(7, _omitFieldNames ? '' : 'lastUsedAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Grant clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Grant copyWith(void Function(Grant) updates) =>
+      super.copyWith((message) => updates(message as Grant)) as Grant;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Grant() / Grant.new instead')
+  static Grant create() => Grant._();
+  static $pb.GeneratedMessage $_createMessage() => Grant._();
+  @$core.override
+  Grant createEmptyInstance() => Grant._();
+  @$core.pragma('dart2js:noInline')
+  static Grant getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<Grant>(Grant.$_createMessage);
+  static Grant? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get clientId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set clientId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasClientId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearClientId() => $_clearField(2);
+
+  /// Empty when the client is no longer on the product's allowlist.
+  @$pb.TagNumber(3)
+  $core.String get clientName => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set clientName($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasClientName() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearClientName() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get resource => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set resource($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasResource() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearResource() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $pb.PbList<$core.String> get scopes => $_getList(4);
+
+  @$pb.TagNumber(6)
+  $0.Timestamp get createdAt => $_getN(5);
+  @$pb.TagNumber(6)
+  set createdAt($0.Timestamp value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasCreatedAt() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearCreatedAt() => $_clearField(6);
+  @$pb.TagNumber(6)
+  $0.Timestamp ensureCreatedAt() => $_ensure(5);
+
+  @$pb.TagNumber(7)
+  $0.Timestamp get lastUsedAt => $_getN(6);
+  @$pb.TagNumber(7)
+  set lastUsedAt($0.Timestamp value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasLastUsedAt() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearLastUsedAt() => $_clearField(7);
+  @$pb.TagNumber(7)
+  $0.Timestamp ensureLastUsedAt() => $_ensure(6);
+}
+
+class ListGrantsRequest extends $pb.GeneratedMessage {
+  factory ListGrantsRequest() => ListGrantsRequest._();
+
+  ListGrantsRequest._();
+
+  factory ListGrantsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListGrantsRequest()..mergeFromBuffer(data, registry);
+  factory ListGrantsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListGrantsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListGrantsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: ListGrantsRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListGrantsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListGrantsRequest copyWith(void Function(ListGrantsRequest) updates) =>
+      super.copyWith((message) => updates(message as ListGrantsRequest))
+          as ListGrantsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListGrantsRequest() / ListGrantsRequest.new instead')
+  static ListGrantsRequest create() => ListGrantsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListGrantsRequest._();
+  @$core.override
+  ListGrantsRequest createEmptyInstance() => ListGrantsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListGrantsRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ListGrantsRequest>(
+          ListGrantsRequest.$_createMessage);
+  static ListGrantsRequest? _defaultInstance;
+}
+
+class ListGrantsResponse extends $pb.GeneratedMessage {
+  factory ListGrantsResponse({
+    $core.Iterable<Grant>? grants,
+  }) {
+    final result = ListGrantsResponse._();
+    if (grants != null) result.grants.addAll(grants);
+    return result;
+  }
+
+  ListGrantsResponse._();
+
+  factory ListGrantsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListGrantsResponse()..mergeFromBuffer(data, registry);
+  factory ListGrantsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListGrantsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListGrantsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: ListGrantsResponse.$_createMessage)
+    ..pPM<Grant>(1, _omitFieldNames ? '' : 'grants',
+        subBuilder: Grant.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListGrantsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListGrantsResponse copyWith(void Function(ListGrantsResponse) updates) =>
+      super.copyWith((message) => updates(message as ListGrantsResponse))
+          as ListGrantsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListGrantsResponse() / ListGrantsResponse.new instead')
+  static ListGrantsResponse create() => ListGrantsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListGrantsResponse._();
+  @$core.override
+  ListGrantsResponse createEmptyInstance() => ListGrantsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListGrantsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListGrantsResponse>(
+          ListGrantsResponse.$_createMessage);
+  static ListGrantsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<Grant> get grants => $_getList(0);
+}
+
+class RevokeGrantRequest extends $pb.GeneratedMessage {
+  factory RevokeGrantRequest({
+    $core.String? grantId,
+  }) {
+    final result = RevokeGrantRequest._();
+    if (grantId != null) result.grantId = grantId;
+    return result;
+  }
+
+  RevokeGrantRequest._();
+
+  factory RevokeGrantRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RevokeGrantRequest()..mergeFromBuffer(data, registry);
+  factory RevokeGrantRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RevokeGrantRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RevokeGrantRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: RevokeGrantRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'grantId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RevokeGrantRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RevokeGrantRequest copyWith(void Function(RevokeGrantRequest) updates) =>
+      super.copyWith((message) => updates(message as RevokeGrantRequest))
+          as RevokeGrantRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RevokeGrantRequest() / RevokeGrantRequest.new instead')
+  static RevokeGrantRequest create() => RevokeGrantRequest._();
+  static $pb.GeneratedMessage $_createMessage() => RevokeGrantRequest._();
+  @$core.override
+  RevokeGrantRequest createEmptyInstance() => RevokeGrantRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RevokeGrantRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RevokeGrantRequest>(
+          RevokeGrantRequest.$_createMessage);
+  static RevokeGrantRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get grantId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set grantId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGrantId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGrantId() => $_clearField(1);
+}
+
+class RevokeGrantResponse extends $pb.GeneratedMessage {
+  factory RevokeGrantResponse() => RevokeGrantResponse._();
+
+  RevokeGrantResponse._();
+
+  factory RevokeGrantResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RevokeGrantResponse()..mergeFromBuffer(data, registry);
+  factory RevokeGrantResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RevokeGrantResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RevokeGrantResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: RevokeGrantResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RevokeGrantResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RevokeGrantResponse copyWith(void Function(RevokeGrantResponse) updates) =>
+      super.copyWith((message) => updates(message as RevokeGrantResponse))
+          as RevokeGrantResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use RevokeGrantResponse() / RevokeGrantResponse.new instead')
+  static RevokeGrantResponse create() => RevokeGrantResponse._();
+  static $pb.GeneratedMessage $_createMessage() => RevokeGrantResponse._();
+  @$core.override
+  RevokeGrantResponse createEmptyInstance() => RevokeGrantResponse._();
+  @$core.pragma('dart2js:noInline')
+  static RevokeGrantResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RevokeGrantResponse>(
+          RevokeGrantResponse.$_createMessage);
+  static RevokeGrantResponse? _defaultInstance;
+}
+
 /// Failure is the error detail of every failed call.
 class Failure extends $pb.GeneratedMessage {
   factory Failure({
@@ -1841,6 +2477,32 @@ class AuthServiceApi {
           $pb.ClientContext? ctx, SignOutEverywhereRequest request) =>
       _client.invoke<SignOutEverywhereResponse>(ctx, 'AuthService',
           'SignOutEverywhere', request, SignOutEverywhereResponse());
+
+  /// GetOAuthRequest returns what an assistant asks for, for the product's consent screen. It
+  /// decides nothing. The request must have been started in the same browser.
+  $async.Future<GetOAuthRequestResponse> getOAuthRequest(
+          $pb.ClientContext? ctx, GetOAuthRequestRequest request) =>
+      _client.invoke<GetOAuthRequestResponse>(ctx, 'AuthService',
+          'GetOAuthRequest', request, GetOAuthRequestResponse());
+
+  /// DecideOAuthRequest allows or denies an assistant's request, once, and returns the URL the
+  /// browser must go to next. Allowing needs a recent sign-in.
+  $async.Future<DecideOAuthRequestResponse> decideOAuthRequest(
+          $pb.ClientContext? ctx, DecideOAuthRequestRequest request) =>
+      _client.invoke<DecideOAuthRequestResponse>(ctx, 'AuthService',
+          'DecideOAuthRequest', request, DecideOAuthRequestResponse());
+
+  /// ListGrants returns the caller's connected assistants, oldest first.
+  $async.Future<ListGrantsResponse> listGrants(
+          $pb.ClientContext? ctx, ListGrantsRequest request) =>
+      _client.invoke<ListGrantsResponse>(
+          ctx, 'AuthService', 'ListGrants', request, ListGrantsResponse());
+
+  /// RevokeGrant disconnects one of the caller's assistants at once.
+  $async.Future<RevokeGrantResponse> revokeGrant(
+          $pb.ClientContext? ctx, RevokeGrantRequest request) =>
+      _client.invoke<RevokeGrantResponse>(
+          ctx, 'AuthService', 'RevokeGrant', request, RevokeGrantResponse());
 }
 
 const $core.bool _omitFieldNames =

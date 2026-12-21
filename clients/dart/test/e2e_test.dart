@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:io' as io;
 
 import 'package:connectrpc/connect.dart';
+import 'package:crypto/crypto.dart';
 import 'package:connectrpc/protobuf.dart';
 import 'package:connectrpc/protocol/connect.dart' as protocol;
 import 'package:test/test.dart';
@@ -18,15 +19,48 @@ var _n = 0;
 String freshEmail() =>
     'e2e-${DateTime.now().microsecondsSinceEpoch}-${_n++}@example.com';
 
-YodAuth client([SessionStore? store]) {
+YodAuth client([SessionStore? store, String? cookie]) {
   store ??= MemorySessionStore();
   final transport = protocol.Transport(
     baseUrl: baseUrl!,
     codec: const ProtoCodec(),
     httpClient: yodAuthHttpClient(),
-    interceptors: [bearerInterceptor(store)],
+    interceptors: [
+      bearerInterceptor(store),
+      // Stands in for the browser, which sends the OAuth binding cookie by itself.
+      if (cookie != null)
+        <I extends Object, O extends Object>(next) => (req) {
+          req.headers['cookie'] = cookie;
+          return next(req);
+        },
+    ],
   );
   return YodAuth(transport, store);
+}
+
+/// A plain request that follows no redirect, as the browser's first hop would be seen.
+Future<io.HttpClientResponse> raw(
+  String method,
+  Uri url, {
+  String? cookie,
+  String? bearer,
+  String? form,
+}) async {
+  final http = io.HttpClient();
+  final req = await http.openUrl(method, url);
+  req.followRedirects = false;
+  if (cookie != null) req.headers.set('cookie', cookie);
+  if (bearer != null) req.headers.set('authorization', 'Bearer $bearer');
+  if (form != null) {
+    req.headers.contentType = io.ContentType(
+      'application',
+      'x-www-form-urlencoded',
+    );
+    req.write(form);
+  }
+  final res = await req.close();
+  http.close();
+  return res;
 }
 
 typedef Mail = ({Uri link, String shortCode});
@@ -194,6 +228,96 @@ void main() {
     await expectLater(
       client().exchangeLegacyToken('legacy-token'),
       throwsA(isA<ConnectException>()),
+    );
+  });
+
+  test('an assistant connects, works, and is disconnected', () async {
+    final email = freshEmail();
+    const verifier = 'a-verifier-that-is-long-enough-for-pkce-0123456789';
+    const clientId = 'https://assistant.example.net/client.json';
+    const redirect = 'https://assistant.example.net/callback';
+    final challenge = base64Url
+        .encode(sha256.convert(utf8.encode(verifier)).bytes)
+        .replaceAll('=', '');
+
+    final start = await raw(
+      'GET',
+      Uri.parse('$baseUrl/oauth/authorize').replace(
+        queryParameters: {
+          'response_type': 'code',
+          'client_id': clientId,
+          'redirect_uri': redirect,
+          'code_challenge': challenge,
+          'code_challenge_method': 'S256',
+          'state': 'st',
+          'resource': '$baseUrl/mcp',
+          'scope': 'read',
+        },
+      ),
+    );
+    await start.drain<void>();
+    expect(start.statusCode, 303);
+    final consent = Uri.parse(start.headers.value('location')!);
+    final binding = start.cookies.singleWhere(
+      (c) => c.name == '__Host-oauth-binding',
+    );
+    final cookie = '${binding.name}=${binding.value}';
+    final requestId = consent.queryParameters['request']!;
+
+    final store = MemorySessionStore();
+    final person = client(store, cookie);
+    await signIn(person, email);
+    final info = await person.oauthRequest(requestId);
+    expect(info.clientName, 'Example Assistant');
+    expect(info.scopes, ['read']);
+
+    await expectLater(
+      client(store).oauthRequest(requestId),
+      throwsA(predicate(YodAuth.isRequestGone)),
+    );
+
+    final next = await person.decideOAuthRequest(requestId, allow: true);
+    final done = await raw('GET', next, cookie: cookie);
+    await done.drain<void>();
+    final back = Uri.parse(done.headers.value('location')!);
+    expect(back.queryParameters['state'], 'st');
+    final code = back.queryParameters['code']!;
+
+    final tokenRes = await raw(
+      'POST',
+      Uri.parse('$baseUrl/oauth/token'),
+      form:
+          Uri(
+            queryParameters: {
+              'grant_type': 'authorization_code',
+              'code': code,
+              'client_id': clientId,
+              'redirect_uri': redirect,
+              'code_verifier': verifier,
+            },
+          ).query,
+    );
+    final tokens =
+        jsonDecode(await tokenRes.transform(utf8.decoder).join())
+            as Map<String, dynamic>;
+    expect(tokenRes.statusCode, 200, reason: '$tokens');
+    final access = tokens['access_token'] as String;
+
+    final mcp = await raw('POST', Uri.parse('$baseUrl/mcp'), bearer: access);
+    expect(await mcp.transform(utf8.decoder).join(), isNotEmpty);
+    expect(mcp.statusCode, 200);
+
+    final grants = await person.listGrants();
+    expect(grants, hasLength(1));
+    expect(grants.single.clientName, 'Example Assistant');
+    await person.revokeGrant(grants.single.id);
+
+    final after = await raw('POST', Uri.parse('$baseUrl/mcp'), bearer: access);
+    await after.drain<void>();
+    expect(after.statusCode, 401);
+    expect(
+      after.headers.value('www-authenticate'),
+      contains('resource_metadata'),
     );
   });
 

@@ -1,6 +1,6 @@
 # yod-auth — design
 
-Status: v0. Phase 1 (§15) is implemented; §17 records what implementing it decided. This document is the contract; change it in the same change that changes the design.
+Status: v0. Phases 1 and 2 (§15) are implemented; §17 records what implementing them decided. This document is the contract; change it in the same change that changes the design.
 
 ## 1. What this is
 
@@ -132,13 +132,13 @@ type Passwords interface {
 }
 
 type OAuthGrants interface {
-    Create(ctx, GrantRow, AccessRow, RefreshRow) error
-    ByAccessHash(ctx, hash []byte) (*AccessRow, *GrantRow, error)
+    Create(ctx, GrantRow, access, refresh TokenRow) error
+    ByAccessHash(ctx, hash []byte) (*TokenRow, *GrantRow, error)
     // Rotate atomically: marks the old refresh used, stores the new pair and the sealed answer
-    // for the grace window, and reports what it found. One transaction; see §9.
+    // for the grace window, and reports what it found (with the sealed answer when the token
+    // was already used). One transaction; see §9.
     Rotate(ctx, oldRefreshHash []byte, next RotationRow) (RotateResult, error)
-    SealedAnswer(ctx, oldRefreshHash []byte) ([]byte, error)
-    Revoke(ctx, grantID string, reason string, at time.Time) error
+    Revoke(ctx, subjectID, grantID, reason string, at time.Time) (bool, error) // scoped, like DeleteFor
     RevokeAllFor(ctx, subjectID string, reason string, at time.Time) (int, error)
     ListFor(ctx, subjectID string) ([]GrantRow, error)
 }
@@ -537,7 +537,9 @@ invitation codes.
   stored, because changing it later breaks every existing hash. Decide when phase 4 starts, from
   the text of NIST SP 800-63B-4 itself.
 
-## 17. Implementation notes (phase 1)
+## 17. Implementation notes
+
+### Phase 1
 
 Decisions taken while building phase 1, where the text above left room or could not be followed
 literally.
@@ -598,3 +600,41 @@ literally.
   `memstore`. The Dart client's `test/e2e_test.dart` runs against `pgstore/internal/e2eserver`,
   a fixture that serves `AuthService` on `pgstore` and hands out the mail it would have sent, so
   the wire contract, both clients and the PostgreSQL store meet in one CI job.
+
+### Phase 2 (`mcpoauth`)
+
+- **`OAuthGrants` as built** (§4 shows it): `Rotate` returns the sealed answer with
+  `RotateReused`, so there is no separate `SealedAnswer` call, and a reused token's answer is read
+  in the same locked read that detects the reuse. `Rotate` also compares the client and the
+  resource with the grant's inside the transaction and writes nothing on a mismatch
+  (`RotateMismatch`). `Revoke` takes the subject, so a grant id alone revokes nothing, like
+  `Sessions.DeleteFor`. `OAuthGrants` is optional in `store.Store`; `authtest` skips it for stores
+  without it.
+- **Refresh tokens live 30 days each.** §9 left their lifetime open; every rotation issues a fresh
+  one, so an assistant used at least monthly stays connected until revoked.
+- **Mounting.** `connectauth.Config.OAuth` turns the server on and `Server.OAuth()` returns it.
+  Its `Handler` (metadata, `/oauth/authorize`, `/oauth/authorize/complete`, `/oauth/token`) is
+  mounted at the root of the API host, **outside** `connectauth.Middleware`: those routes carry
+  no session cookie, and the token endpoint and metadata answer any origin
+  (`Access-Control-Allow-Origin: *`, no credentials). The issuer must be the host that serves the
+  AuthService, because the binding cookie set by `/oauth/authorize` must ride the consent screen's
+  `DecideOAuthRequest`.
+- **The binding cookie** (`__Host-oauth-binding`, Lax, HttpOnly) is checked by
+  `GetOAuthRequest`, `DecideOAuthRequest` and `/oauth/authorize/complete`. A request opened in
+  another browser answers `REASON_REQUEST_GONE` (14), new in the wire contract.
+- **Refusals at `/oauth/authorize`.** An unknown `client_id`, a `redirect_uri` not registered for
+  it, or a repeated parameter answers `400` without redirecting: redirecting to an unverified URI
+  is an open redirect. Everything else redirects to the client with the RFC 6749 error, `state`
+  and `iss`. `resource` is required there (`invalid_target` otherwise); at the token endpoint it is
+  optional but must match when sent.
+- **Code reuse.** The code is taken first; the grant id it will produce is recorded right after,
+  before any check can fail, so a second presentation finds the grant and revokes it. A failed
+  check spends the code.
+- **Decide** checks the step-up and the binding before taking the request, so a stale sign-in
+  does not burn it; denying needs no step-up. `Decide` refuses an assistant principal outright.
+- **`Authenticate`** reads the subject on every call, so a subject disabled by the product
+  directly, without `DisableSubject`, loses its assistants too. `LastUsedAt` moves on refresh
+  (hourly), not on every call, so the guard does not write per request.
+- **Not built:** token revocation (RFC 7009) and introspection. A person revokes from the
+  product's screen (`RevokeGrant`); an assistant that wants to disconnect stops using its tokens.
+

@@ -475,6 +475,157 @@ const SignOutEverywhereResponse$json = {
 final $typed_data.Uint8List signOutEverywhereResponseDescriptor =
     $convert.base64Decode('ChlTaWduT3V0RXZlcnl3aGVyZVJlc3BvbnNl');
 
+@$core.Deprecated('Use getOAuthRequestRequestDescriptor instead')
+const GetOAuthRequestRequest$json = {
+  '1': 'GetOAuthRequestRequest',
+  '2': [
+    {'1': 'request_id', '3': 1, '4': 1, '5': 9, '10': 'requestId'},
+  ],
+};
+
+/// Descriptor for `GetOAuthRequestRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getOAuthRequestRequestDescriptor =
+    $convert.base64Decode(
+        'ChZHZXRPQXV0aFJlcXVlc3RSZXF1ZXN0Eh0KCnJlcXVlc3RfaWQYASABKAlSCXJlcXVlc3RJZA'
+        '==');
+
+@$core.Deprecated('Use getOAuthRequestResponseDescriptor instead')
+const GetOAuthRequestResponse$json = {
+  '1': 'GetOAuthRequestResponse',
+  '2': [
+    {'1': 'client_name', '3': 1, '4': 1, '5': 9, '10': 'clientName'},
+    {'1': 'client_id', '3': 2, '4': 1, '5': 9, '10': 'clientId'},
+    {'1': 'redirect_uri', '3': 3, '4': 1, '5': 9, '10': 'redirectUri'},
+    {'1': 'loopback', '3': 4, '4': 1, '5': 8, '10': 'loopback'},
+    {'1': 'scopes', '3': 5, '4': 3, '5': 9, '10': 'scopes'},
+    {'1': 'resource', '3': 6, '4': 1, '5': 9, '10': 'resource'},
+  ],
+};
+
+/// Descriptor for `GetOAuthRequestResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getOAuthRequestResponseDescriptor = $convert.base64Decode(
+    'ChdHZXRPQXV0aFJlcXVlc3RSZXNwb25zZRIfCgtjbGllbnRfbmFtZRgBIAEoCVIKY2xpZW50Tm'
+    'FtZRIbCgljbGllbnRfaWQYAiABKAlSCGNsaWVudElkEiEKDHJlZGlyZWN0X3VyaRgDIAEoCVIL'
+    'cmVkaXJlY3RVcmkSGgoIbG9vcGJhY2sYBCABKAhSCGxvb3BiYWNrEhYKBnNjb3BlcxgFIAMoCV'
+    'IGc2NvcGVzEhoKCHJlc291cmNlGAYgASgJUghyZXNvdXJjZQ==');
+
+@$core.Deprecated('Use decideOAuthRequestRequestDescriptor instead')
+const DecideOAuthRequestRequest$json = {
+  '1': 'DecideOAuthRequestRequest',
+  '2': [
+    {'1': 'request_id', '3': 1, '4': 1, '5': 9, '10': 'requestId'},
+    {'1': 'allow', '3': 2, '4': 1, '5': 8, '10': 'allow'},
+    {'1': 'scopes', '3': 3, '4': 3, '5': 9, '10': 'scopes'},
+  ],
+};
+
+/// Descriptor for `DecideOAuthRequestRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List decideOAuthRequestRequestDescriptor =
+    $convert.base64Decode(
+        'ChlEZWNpZGVPQXV0aFJlcXVlc3RSZXF1ZXN0Eh0KCnJlcXVlc3RfaWQYASABKAlSCXJlcXVlc3'
+        'RJZBIUCgVhbGxvdxgCIAEoCFIFYWxsb3cSFgoGc2NvcGVzGAMgAygJUgZzY29wZXM=');
+
+@$core.Deprecated('Use decideOAuthRequestResponseDescriptor instead')
+const DecideOAuthRequestResponse$json = {
+  '1': 'DecideOAuthRequestResponse',
+  '2': [
+    {'1': 'redirect_url', '3': 1, '4': 1, '5': 9, '10': 'redirectUrl'},
+  ],
+};
+
+/// Descriptor for `DecideOAuthRequestResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List decideOAuthRequestResponseDescriptor =
+    $convert.base64Decode(
+        'ChpEZWNpZGVPQXV0aFJlcXVlc3RSZXNwb25zZRIhCgxyZWRpcmVjdF91cmwYASABKAlSC3JlZG'
+        'lyZWN0VXJs');
+
+@$core.Deprecated('Use grantDescriptor instead')
+const Grant$json = {
+  '1': 'Grant',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 9, '10': 'id'},
+    {'1': 'client_id', '3': 2, '4': 1, '5': 9, '10': 'clientId'},
+    {'1': 'client_name', '3': 3, '4': 1, '5': 9, '10': 'clientName'},
+    {'1': 'resource', '3': 4, '4': 1, '5': 9, '10': 'resource'},
+    {'1': 'scopes', '3': 5, '4': 3, '5': 9, '10': 'scopes'},
+    {
+      '1': 'created_at',
+      '3': 6,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'createdAt'
+    },
+    {
+      '1': 'last_used_at',
+      '3': 7,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'lastUsedAt'
+    },
+  ],
+};
+
+/// Descriptor for `Grant`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List grantDescriptor = $convert.base64Decode(
+    'CgVHcmFudBIOCgJpZBgBIAEoCVICaWQSGwoJY2xpZW50X2lkGAIgASgJUghjbGllbnRJZBIfCg'
+    'tjbGllbnRfbmFtZRgDIAEoCVIKY2xpZW50TmFtZRIaCghyZXNvdXJjZRgEIAEoCVIIcmVzb3Vy'
+    'Y2USFgoGc2NvcGVzGAUgAygJUgZzY29wZXMSOQoKY3JlYXRlZF9hdBgGIAEoCzIaLmdvb2dsZS'
+    '5wcm90b2J1Zi5UaW1lc3RhbXBSCWNyZWF0ZWRBdBI8CgxsYXN0X3VzZWRfYXQYByABKAsyGi5n'
+    'b29nbGUucHJvdG9idWYuVGltZXN0YW1wUgpsYXN0VXNlZEF0');
+
+@$core.Deprecated('Use listGrantsRequestDescriptor instead')
+const ListGrantsRequest$json = {
+  '1': 'ListGrantsRequest',
+};
+
+/// Descriptor for `ListGrantsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listGrantsRequestDescriptor =
+    $convert.base64Decode('ChFMaXN0R3JhbnRzUmVxdWVzdA==');
+
+@$core.Deprecated('Use listGrantsResponseDescriptor instead')
+const ListGrantsResponse$json = {
+  '1': 'ListGrantsResponse',
+  '2': [
+    {
+      '1': 'grants',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.yodauth.v1.Grant',
+      '10': 'grants'
+    },
+  ],
+};
+
+/// Descriptor for `ListGrantsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listGrantsResponseDescriptor = $convert.base64Decode(
+    'ChJMaXN0R3JhbnRzUmVzcG9uc2USKQoGZ3JhbnRzGAEgAygLMhEueW9kYXV0aC52MS5HcmFudF'
+    'IGZ3JhbnRz');
+
+@$core.Deprecated('Use revokeGrantRequestDescriptor instead')
+const RevokeGrantRequest$json = {
+  '1': 'RevokeGrantRequest',
+  '2': [
+    {'1': 'grant_id', '3': 1, '4': 1, '5': 9, '10': 'grantId'},
+  ],
+};
+
+/// Descriptor for `RevokeGrantRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List revokeGrantRequestDescriptor =
+    $convert.base64Decode(
+        'ChJSZXZva2VHcmFudFJlcXVlc3QSGQoIZ3JhbnRfaWQYASABKAlSB2dyYW50SWQ=');
+
+@$core.Deprecated('Use revokeGrantResponseDescriptor instead')
+const RevokeGrantResponse$json = {
+  '1': 'RevokeGrantResponse',
+};
+
+/// Descriptor for `RevokeGrantResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List revokeGrantResponseDescriptor =
+    $convert.base64Decode('ChNSZXZva2VHcmFudFJlc3BvbnNl');
+
 @$core.Deprecated('Use failureDescriptor instead')
 const Failure$json = {
   '1': 'Failure',
@@ -517,6 +668,7 @@ const Failure_Reason$json = {
     {'1': 'REASON_STALE_SIGN_IN', '2': 11},
     {'1': 'REASON_ASSISTANT_REFUSED', '2': 12},
     {'1': 'REASON_UNAVAILABLE', '2': 13},
+    {'1': 'REASON_REQUEST_GONE', '2': 14},
   ],
 };
 
@@ -524,13 +676,14 @@ const Failure_Reason$json = {
 final $typed_data.Uint8List failureDescriptor = $convert.base64Decode(
     'CgdGYWlsdXJlEjIKBnJlYXNvbhgBIAEoDjIaLnlvZGF1dGgudjEuRmFpbHVyZS5SZWFzb25SBn'
     'JlYXNvbhI6CgtyZXRyeV9hZnRlchgCIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvblIK'
-    'cmV0cnlBZnRlciLrAgoGUmVhc29uEhYKElJFQVNPTl9VTlNQRUNJRklFRBAAEhoKFlJFQVNPTl'
+    'cmV0cnlBZnRlciKEAwoGUmVhc29uEhYKElJFQVNPTl9VTlNQRUNJRklFRBAAEhoKFlJFQVNPTl'
     '9VTkFVVEhFTlRJQ0FURUQQARIgChxSRUFTT05fQU1CSUdVT1VTX0NSRURFTlRJQUxTEAISFAoQ'
     'UkVBU09OX0xJTktfR09ORRADEhcKE1JFQVNPTl9OT1RfQURNSVRURUQQBBITCg9SRUFTT05fRE'
     'lTQUJMRUQQBRIXChNSRUFTT05fUkFURV9MSU1JVEVEEAYSGAoUUkVBU09OX0lOVkFMSURfRU1B'
     'SUwQBxIbChdSRUFTT05fSU5WQUxJRF9BUkdVTUVOVBAIEhEKDVJFQVNPTl9FWElTVFMQCRIUCh'
     'BSRUFTT05fTk9UX0ZPVU5EEAoSGAoUUkVBU09OX1NUQUxFX1NJR05fSU4QCxIcChhSRUFTT05f'
-    'QVNTSVNUQU5UX1JFRlVTRUQQDBIWChJSRUFTT05fVU5BVkFJTEFCTEUQDQ==');
+    'QVNTSVNUQU5UX1JFRlVTRUQQDBIWChJSRUFTT05fVU5BVkFJTEFCTEUQDRIXChNSRUFTT05fUk'
+    'VRVUVTVF9HT05FEA4=');
 
 const $core.Map<$core.String, $core.dynamic> AuthServiceBase$json = {
   '1': 'AuthService',
@@ -590,6 +743,26 @@ const $core.Map<$core.String, $core.dynamic> AuthServiceBase$json = {
       '2': '.yodauth.v1.SignOutEverywhereRequest',
       '3': '.yodauth.v1.SignOutEverywhereResponse'
     },
+    {
+      '1': 'GetOAuthRequest',
+      '2': '.yodauth.v1.GetOAuthRequestRequest',
+      '3': '.yodauth.v1.GetOAuthRequestResponse'
+    },
+    {
+      '1': 'DecideOAuthRequest',
+      '2': '.yodauth.v1.DecideOAuthRequestRequest',
+      '3': '.yodauth.v1.DecideOAuthRequestResponse'
+    },
+    {
+      '1': 'ListGrants',
+      '2': '.yodauth.v1.ListGrantsRequest',
+      '3': '.yodauth.v1.ListGrantsResponse'
+    },
+    {
+      '1': 'RevokeGrant',
+      '2': '.yodauth.v1.RevokeGrantRequest',
+      '3': '.yodauth.v1.RevokeGrantResponse'
+    },
   ],
 };
 
@@ -622,6 +795,15 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.yodauth.v1.SignOutResponse': SignOutResponse$json,
   '.yodauth.v1.SignOutEverywhereRequest': SignOutEverywhereRequest$json,
   '.yodauth.v1.SignOutEverywhereResponse': SignOutEverywhereResponse$json,
+  '.yodauth.v1.GetOAuthRequestRequest': GetOAuthRequestRequest$json,
+  '.yodauth.v1.GetOAuthRequestResponse': GetOAuthRequestResponse$json,
+  '.yodauth.v1.DecideOAuthRequestRequest': DecideOAuthRequestRequest$json,
+  '.yodauth.v1.DecideOAuthRequestResponse': DecideOAuthRequestResponse$json,
+  '.yodauth.v1.ListGrantsRequest': ListGrantsRequest$json,
+  '.yodauth.v1.ListGrantsResponse': ListGrantsResponse$json,
+  '.yodauth.v1.Grant': Grant$json,
+  '.yodauth.v1.RevokeGrantRequest': RevokeGrantRequest$json,
+  '.yodauth.v1.RevokeGrantResponse': RevokeGrantResponse$json,
 };
 
 /// Descriptor for `AuthService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -643,4 +825,11 @@ final $typed_data.Uint8List authServiceDescriptor = $convert.base64Decode(
     'b2tlU2Vzc2lvblJlcXVlc3QaIS55b2RhdXRoLnYxLlJldm9rZVNlc3Npb25SZXNwb25zZRJCCg'
     'dTaWduT3V0EhoueW9kYXV0aC52MS5TaWduT3V0UmVxdWVzdBobLnlvZGF1dGgudjEuU2lnbk91'
     'dFJlc3BvbnNlEmAKEVNpZ25PdXRFdmVyeXdoZXJlEiQueW9kYXV0aC52MS5TaWduT3V0RXZlcn'
-    'l3aGVyZVJlcXVlc3QaJS55b2RhdXRoLnYxLlNpZ25PdXRFdmVyeXdoZXJlUmVzcG9uc2U=');
+    'l3aGVyZVJlcXVlc3QaJS55b2RhdXRoLnYxLlNpZ25PdXRFdmVyeXdoZXJlUmVzcG9uc2USWgoP'
+    'R2V0T0F1dGhSZXF1ZXN0EiIueW9kYXV0aC52MS5HZXRPQXV0aFJlcXVlc3RSZXF1ZXN0GiMueW'
+    '9kYXV0aC52MS5HZXRPQXV0aFJlcXVlc3RSZXNwb25zZRJjChJEZWNpZGVPQXV0aFJlcXVlc3QS'
+    'JS55b2RhdXRoLnYxLkRlY2lkZU9BdXRoUmVxdWVzdFJlcXVlc3QaJi55b2RhdXRoLnYxLkRlY2'
+    'lkZU9BdXRoUmVxdWVzdFJlc3BvbnNlEksKCkxpc3RHcmFudHMSHS55b2RhdXRoLnYxLkxpc3RH'
+    'cmFudHNSZXF1ZXN0Gh4ueW9kYXV0aC52MS5MaXN0R3JhbnRzUmVzcG9uc2USTgoLUmV2b2tlR3'
+    'JhbnQSHi55b2RhdXRoLnYxLlJldm9rZUdyYW50UmVxdWVzdBofLnlvZGF1dGgudjEuUmV2b2tl'
+    'R3JhbnRSZXNwb25zZQ==');

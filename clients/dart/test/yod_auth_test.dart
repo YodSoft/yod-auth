@@ -192,4 +192,46 @@ void main() {
   test('yodAuthHttpClient builds on this platform', () {
     expect(yodAuthHttpClient(), isNotNull);
   });
+
+  test('assistant consent and grants', () async {
+    DecideOAuthRequestRequest? decided;
+    final transport =
+        FakeTransportBuilder()
+            .unary(specs.AuthService.getOAuthRequest, (req, ctx) {
+              if (req.requestId != 'r1') {
+                throw failure(
+                  Code.notFound,
+                  Failure_Reason.REASON_REQUEST_GONE,
+                );
+              }
+              return GetOAuthRequestResponse(clientName: 'Example Assistant');
+            })
+            .unary(specs.AuthService.decideOAuthRequest, (req, ctx) {
+              decided = req;
+              return DecideOAuthRequestResponse(
+                redirectUrl:
+                    'https://api.example.com/oauth/authorize/complete?t=1',
+              );
+            })
+            .unary(
+              specs.AuthService.listGrants,
+              (req, ctx) => ListGrantsResponse(grants: [Grant(id: 'g1')]),
+            )
+            .build();
+    final auth = YodAuth(transport, MemorySessionStore());
+    expect((await auth.oauthRequest('r1')).clientName, 'Example Assistant');
+    await expectLater(
+      auth.oauthRequest('r2'),
+      throwsA(predicate(YodAuth.isRequestGone)),
+    );
+    final next = await auth.decideOAuthRequest(
+      'r1',
+      allow: true,
+      scopes: ['read'],
+    );
+    expect(next.path, '/oauth/authorize/complete');
+    expect(decided!.allow, isTrue);
+    expect(decided!.scopes, ['read']);
+    expect((await auth.listGrants()).single.id, 'g1');
+  });
 }

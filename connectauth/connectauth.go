@@ -21,6 +21,7 @@ import (
 
 	yodauth "github.com/YodSoft/yod-auth"
 	"github.com/YodSoft/yod-auth/emaillink"
+	"github.com/YodSoft/yod-auth/mcpoauth"
 	"github.com/YodSoft/yod-auth/proto/yodauth/v1/yodauthv1connect"
 	"github.com/YodSoft/yod-auth/session"
 	"github.com/YodSoft/yod-auth/store"
@@ -59,6 +60,9 @@ type Config struct {
 	StepUp time.Duration
 	// Fallback resolves bearer tokens that carry none of the library's prefixes. Optional.
 	Fallback Authenticator
+	// OAuth turns on the authorization server for assistants (MCP clients). Optional. Store,
+	// ClientIP, StepUp, Events, Now and Random default to this Config's.
+	OAuth *mcpoauth.Config
 
 	Events yodauth.Events
 	Now    func() time.Time
@@ -70,6 +74,7 @@ type Server struct {
 	cfg        Config
 	sessions   *session.Manager
 	links      *emaillink.Flow
+	oauth      *mcpoauth.Server
 	public     map[string]bool
 	assistants map[string]bool
 	cookie     string
@@ -136,6 +141,25 @@ func New(cfg Config) (*Server, error) {
 	lc.Now, lc.Random, lc.Events = orNow(lc.Now, cfg.Now), orRand(lc.Random, cfg.Random), orEvents(lc.Events, cfg.Events)
 	if s.links, err = emaillink.New(st, s.sessions, lc); err != nil {
 		return nil, err
+	}
+	if cfg.OAuth != nil {
+		oc := *cfg.OAuth
+		if oc.Store == (store.Store{}) {
+			oc.Store = st
+		}
+		if oc.ClientIP == nil {
+			oc.ClientIP = cfg.ClientIP
+		}
+		if oc.StepUp == 0 {
+			oc.StepUp = cfg.StepUp
+		}
+		oc.Now, oc.Random, oc.Events = orNow(oc.Now, cfg.Now), orRand(oc.Random, cfg.Random), orEvents(oc.Events, cfg.Events)
+		if s.oauth, err = mcpoauth.New(oc); err != nil {
+			return nil, err
+		}
+		if s.oauth.Owns(prefixProbe(cfg.Session.Prefix)) {
+			return nil, errors.New("connectauth: the OAuth access prefix equals the session prefix")
+		}
 	}
 	s.public = map[string]bool{
 		yodauthv1connect.AuthServiceStartEmailLinkProcedure:      true,
@@ -223,13 +247,27 @@ func (s *Server) Sessions() *session.Manager { return s.sessions }
 // Links is the e-mail link flow, for product code that starts links itself.
 func (s *Server) Links() *emaillink.Flow { return s.links }
 
+// OAuth is the authorization server for assistants, nil unless Config.OAuth is set. Mount its
+// Handler at the root of the API host, outside Middleware, and wrap the MCP endpoint in its Guard.
+func (s *Server) OAuth() *mcpoauth.Server { return s.oauth }
+
+// prefixProbe is a well-formed token with the prefix p, to ask Owns whether two prefixes clash.
+func prefixProbe(p string) string { return p + "_" + strings.Repeat("A", 43) }
+
 // RevokeAll ends every session of a subject in one transaction. Disabling, deleting and "sign out
 // everywhere" go through it; with the OAuth server it also revokes every assistant grant, so an
 // assistant an attacker connected does not survive the remedy.
 func (s *Server) RevokeAll(ctx context.Context, subjectID string) error {
 	err := s.cfg.Store.Tx.InTx(ctx, func(ctx context.Context) error {
-		_, err := s.sessions.RevokeAllExcept(ctx, subjectID, "")
-		return err
+		if _, err := s.sessions.RevokeAllExcept(ctx, subjectID, ""); err != nil {
+			return err
+		}
+		if s.oauth != nil {
+			if _, err := s.oauth.RevokeAll(ctx, subjectID, "revoke_all"); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return err
