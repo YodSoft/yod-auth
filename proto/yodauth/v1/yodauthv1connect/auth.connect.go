@@ -36,9 +36,21 @@ const (
 	// AuthServiceStartEmailLinkProcedure is the fully-qualified name of the AuthService's
 	// StartEmailLink RPC.
 	AuthServiceStartEmailLinkProcedure = "/yodauth.v1.AuthService/StartEmailLink"
+	// AuthServiceDescribeEmailLinkProcedure is the fully-qualified name of the AuthService's
+	// DescribeEmailLink RPC.
+	AuthServiceDescribeEmailLinkProcedure = "/yodauth.v1.AuthService/DescribeEmailLink"
 	// AuthServiceRedeemEmailLinkProcedure is the fully-qualified name of the AuthService's
 	// RedeemEmailLink RPC.
 	AuthServiceRedeemEmailLinkProcedure = "/yodauth.v1.AuthService/RedeemEmailLink"
+	// AuthServiceRedeemShortCodeProcedure is the fully-qualified name of the AuthService's
+	// RedeemShortCode RPC.
+	AuthServiceRedeemShortCodeProcedure = "/yodauth.v1.AuthService/RedeemShortCode"
+	// AuthServiceStartEmailChangeProcedure is the fully-qualified name of the AuthService's
+	// StartEmailChange RPC.
+	AuthServiceStartEmailChangeProcedure = "/yodauth.v1.AuthService/StartEmailChange"
+	// AuthServiceExchangeLegacyTokenProcedure is the fully-qualified name of the AuthService's
+	// ExchangeLegacyToken RPC.
+	AuthServiceExchangeLegacyTokenProcedure = "/yodauth.v1.AuthService/ExchangeLegacyToken"
 	// AuthServiceGetSessionProcedure is the fully-qualified name of the AuthService's GetSession RPC.
 	AuthServiceGetSessionProcedure = "/yodauth.v1.AuthService/GetSession"
 	// AuthServiceListSessionsProcedure is the fully-qualified name of the AuthService's ListSessions
@@ -49,24 +61,39 @@ const (
 	AuthServiceRevokeSessionProcedure = "/yodauth.v1.AuthService/RevokeSession"
 	// AuthServiceSignOutProcedure is the fully-qualified name of the AuthService's SignOut RPC.
 	AuthServiceSignOutProcedure = "/yodauth.v1.AuthService/SignOut"
+	// AuthServiceSignOutEverywhereProcedure is the fully-qualified name of the AuthService's
+	// SignOutEverywhere RPC.
+	AuthServiceSignOutEverywhereProcedure = "/yodauth.v1.AuthService/SignOutEverywhere"
 )
 
 // AuthServiceClient is a client for the yodauth.v1.AuthService service.
 type AuthServiceClient interface {
-	// StartEmailLink e-mails a one-time link. For SIGN_IN it answers the same whether or not the
-	// address is known or admitted. VERIFY_EMAIL and CHANGE_EMAIL need a signed-in caller.
+	// StartEmailLink e-mails a sign-in link and a short code. It answers the same whether or not
+	// the address is known or admitted.
 	StartEmailLink(context.Context, *connect.Request[v1.StartEmailLinkRequest]) (*connect.Response[v1.StartEmailLinkResponse], error)
-	// RedeemEmailLink consumes the code from a link. For SIGN_IN it starts a session: a browser
-	// caller gets a cookie, any other caller gets the token in the response.
+	// DescribeEmailLink tells a redemption page what a link is for without spending it, so the
+	// page can show a button. Mail scanners load pages; only people press buttons.
+	DescribeEmailLink(context.Context, *connect.Request[v1.DescribeEmailLinkRequest]) (*connect.Response[v1.DescribeEmailLinkResponse], error)
+	// RedeemEmailLink spends the code from a link's fragment.
 	RedeemEmailLink(context.Context, *connect.Request[v1.RedeemEmailLinkRequest]) (*connect.Response[v1.RedeemEmailLinkResponse], error)
+	// RedeemShortCode spends the short code from the same e-mail, on the device that started it.
+	RedeemShortCode(context.Context, *connect.Request[v1.RedeemShortCodeRequest]) (*connect.Response[v1.RedeemShortCodeResponse], error)
+	// StartEmailChange e-mails a link to a new address and a notice to the current one. It needs
+	// a recent sign-in.
+	StartEmailChange(context.Context, *connect.Request[v1.StartEmailChangeRequest]) (*connect.Response[v1.StartEmailChangeResponse], error)
+	// ExchangeLegacyToken trades a valid token of the identity provider the product is leaving for
+	// a session, once, so people already signed in stay signed in.
+	ExchangeLegacyToken(context.Context, *connect.Request[v1.ExchangeLegacyTokenRequest]) (*connect.Response[v1.ExchangeLegacyTokenResponse], error)
 	// GetSession returns the caller's subject and session.
 	GetSession(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.GetSessionResponse], error)
 	// ListSessions returns the caller's live sessions, most recently used first.
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
 	// RevokeSession ends one of the caller's sessions.
 	RevokeSession(context.Context, *connect.Request[v1.RevokeSessionRequest]) (*connect.Response[v1.RevokeSessionResponse], error)
-	// SignOut ends the caller's session, or all of them.
+	// SignOut ends the caller's session.
 	SignOut(context.Context, *connect.Request[v1.SignOutRequest]) (*connect.Response[v1.SignOutResponse], error)
+	// SignOutEverywhere ends every session of the caller and revokes every assistant grant.
+	SignOutEverywhere(context.Context, *connect.Request[v1.SignOutEverywhereRequest]) (*connect.Response[v1.SignOutEverywhereResponse], error)
 }
 
 // NewAuthServiceClient constructs a client for the yodauth.v1.AuthService service. By default, it
@@ -86,24 +113,46 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(authServiceMethods.ByName("StartEmailLink")),
 			connect.WithClientOptions(opts...),
 		),
+		describeEmailLink: connect.NewClient[v1.DescribeEmailLinkRequest, v1.DescribeEmailLinkResponse](
+			httpClient,
+			baseURL+AuthServiceDescribeEmailLinkProcedure,
+			connect.WithSchema(authServiceMethods.ByName("DescribeEmailLink")),
+			connect.WithClientOptions(opts...),
+		),
 		redeemEmailLink: connect.NewClient[v1.RedeemEmailLinkRequest, v1.RedeemEmailLinkResponse](
 			httpClient,
 			baseURL+AuthServiceRedeemEmailLinkProcedure,
 			connect.WithSchema(authServiceMethods.ByName("RedeemEmailLink")),
 			connect.WithClientOptions(opts...),
 		),
+		redeemShortCode: connect.NewClient[v1.RedeemShortCodeRequest, v1.RedeemShortCodeResponse](
+			httpClient,
+			baseURL+AuthServiceRedeemShortCodeProcedure,
+			connect.WithSchema(authServiceMethods.ByName("RedeemShortCode")),
+			connect.WithClientOptions(opts...),
+		),
+		startEmailChange: connect.NewClient[v1.StartEmailChangeRequest, v1.StartEmailChangeResponse](
+			httpClient,
+			baseURL+AuthServiceStartEmailChangeProcedure,
+			connect.WithSchema(authServiceMethods.ByName("StartEmailChange")),
+			connect.WithClientOptions(opts...),
+		),
+		exchangeLegacyToken: connect.NewClient[v1.ExchangeLegacyTokenRequest, v1.ExchangeLegacyTokenResponse](
+			httpClient,
+			baseURL+AuthServiceExchangeLegacyTokenProcedure,
+			connect.WithSchema(authServiceMethods.ByName("ExchangeLegacyToken")),
+			connect.WithClientOptions(opts...),
+		),
 		getSession: connect.NewClient[v1.GetSessionRequest, v1.GetSessionResponse](
 			httpClient,
 			baseURL+AuthServiceGetSessionProcedure,
 			connect.WithSchema(authServiceMethods.ByName("GetSession")),
-			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		listSessions: connect.NewClient[v1.ListSessionsRequest, v1.ListSessionsResponse](
 			httpClient,
 			baseURL+AuthServiceListSessionsProcedure,
 			connect.WithSchema(authServiceMethods.ByName("ListSessions")),
-			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		revokeSession: connect.NewClient[v1.RevokeSessionRequest, v1.RevokeSessionResponse](
@@ -118,17 +167,28 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(authServiceMethods.ByName("SignOut")),
 			connect.WithClientOptions(opts...),
 		),
+		signOutEverywhere: connect.NewClient[v1.SignOutEverywhereRequest, v1.SignOutEverywhereResponse](
+			httpClient,
+			baseURL+AuthServiceSignOutEverywhereProcedure,
+			connect.WithSchema(authServiceMethods.ByName("SignOutEverywhere")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // authServiceClient implements AuthServiceClient.
 type authServiceClient struct {
-	startEmailLink  *connect.Client[v1.StartEmailLinkRequest, v1.StartEmailLinkResponse]
-	redeemEmailLink *connect.Client[v1.RedeemEmailLinkRequest, v1.RedeemEmailLinkResponse]
-	getSession      *connect.Client[v1.GetSessionRequest, v1.GetSessionResponse]
-	listSessions    *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
-	revokeSession   *connect.Client[v1.RevokeSessionRequest, v1.RevokeSessionResponse]
-	signOut         *connect.Client[v1.SignOutRequest, v1.SignOutResponse]
+	startEmailLink      *connect.Client[v1.StartEmailLinkRequest, v1.StartEmailLinkResponse]
+	describeEmailLink   *connect.Client[v1.DescribeEmailLinkRequest, v1.DescribeEmailLinkResponse]
+	redeemEmailLink     *connect.Client[v1.RedeemEmailLinkRequest, v1.RedeemEmailLinkResponse]
+	redeemShortCode     *connect.Client[v1.RedeemShortCodeRequest, v1.RedeemShortCodeResponse]
+	startEmailChange    *connect.Client[v1.StartEmailChangeRequest, v1.StartEmailChangeResponse]
+	exchangeLegacyToken *connect.Client[v1.ExchangeLegacyTokenRequest, v1.ExchangeLegacyTokenResponse]
+	getSession          *connect.Client[v1.GetSessionRequest, v1.GetSessionResponse]
+	listSessions        *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
+	revokeSession       *connect.Client[v1.RevokeSessionRequest, v1.RevokeSessionResponse]
+	signOut             *connect.Client[v1.SignOutRequest, v1.SignOutResponse]
+	signOutEverywhere   *connect.Client[v1.SignOutEverywhereRequest, v1.SignOutEverywhereResponse]
 }
 
 // StartEmailLink calls yodauth.v1.AuthService.StartEmailLink.
@@ -136,9 +196,29 @@ func (c *authServiceClient) StartEmailLink(ctx context.Context, req *connect.Req
 	return c.startEmailLink.CallUnary(ctx, req)
 }
 
+// DescribeEmailLink calls yodauth.v1.AuthService.DescribeEmailLink.
+func (c *authServiceClient) DescribeEmailLink(ctx context.Context, req *connect.Request[v1.DescribeEmailLinkRequest]) (*connect.Response[v1.DescribeEmailLinkResponse], error) {
+	return c.describeEmailLink.CallUnary(ctx, req)
+}
+
 // RedeemEmailLink calls yodauth.v1.AuthService.RedeemEmailLink.
 func (c *authServiceClient) RedeemEmailLink(ctx context.Context, req *connect.Request[v1.RedeemEmailLinkRequest]) (*connect.Response[v1.RedeemEmailLinkResponse], error) {
 	return c.redeemEmailLink.CallUnary(ctx, req)
+}
+
+// RedeemShortCode calls yodauth.v1.AuthService.RedeemShortCode.
+func (c *authServiceClient) RedeemShortCode(ctx context.Context, req *connect.Request[v1.RedeemShortCodeRequest]) (*connect.Response[v1.RedeemShortCodeResponse], error) {
+	return c.redeemShortCode.CallUnary(ctx, req)
+}
+
+// StartEmailChange calls yodauth.v1.AuthService.StartEmailChange.
+func (c *authServiceClient) StartEmailChange(ctx context.Context, req *connect.Request[v1.StartEmailChangeRequest]) (*connect.Response[v1.StartEmailChangeResponse], error) {
+	return c.startEmailChange.CallUnary(ctx, req)
+}
+
+// ExchangeLegacyToken calls yodauth.v1.AuthService.ExchangeLegacyToken.
+func (c *authServiceClient) ExchangeLegacyToken(ctx context.Context, req *connect.Request[v1.ExchangeLegacyTokenRequest]) (*connect.Response[v1.ExchangeLegacyTokenResponse], error) {
+	return c.exchangeLegacyToken.CallUnary(ctx, req)
 }
 
 // GetSession calls yodauth.v1.AuthService.GetSession.
@@ -161,22 +241,39 @@ func (c *authServiceClient) SignOut(ctx context.Context, req *connect.Request[v1
 	return c.signOut.CallUnary(ctx, req)
 }
 
+// SignOutEverywhere calls yodauth.v1.AuthService.SignOutEverywhere.
+func (c *authServiceClient) SignOutEverywhere(ctx context.Context, req *connect.Request[v1.SignOutEverywhereRequest]) (*connect.Response[v1.SignOutEverywhereResponse], error) {
+	return c.signOutEverywhere.CallUnary(ctx, req)
+}
+
 // AuthServiceHandler is an implementation of the yodauth.v1.AuthService service.
 type AuthServiceHandler interface {
-	// StartEmailLink e-mails a one-time link. For SIGN_IN it answers the same whether or not the
-	// address is known or admitted. VERIFY_EMAIL and CHANGE_EMAIL need a signed-in caller.
+	// StartEmailLink e-mails a sign-in link and a short code. It answers the same whether or not
+	// the address is known or admitted.
 	StartEmailLink(context.Context, *connect.Request[v1.StartEmailLinkRequest]) (*connect.Response[v1.StartEmailLinkResponse], error)
-	// RedeemEmailLink consumes the code from a link. For SIGN_IN it starts a session: a browser
-	// caller gets a cookie, any other caller gets the token in the response.
+	// DescribeEmailLink tells a redemption page what a link is for without spending it, so the
+	// page can show a button. Mail scanners load pages; only people press buttons.
+	DescribeEmailLink(context.Context, *connect.Request[v1.DescribeEmailLinkRequest]) (*connect.Response[v1.DescribeEmailLinkResponse], error)
+	// RedeemEmailLink spends the code from a link's fragment.
 	RedeemEmailLink(context.Context, *connect.Request[v1.RedeemEmailLinkRequest]) (*connect.Response[v1.RedeemEmailLinkResponse], error)
+	// RedeemShortCode spends the short code from the same e-mail, on the device that started it.
+	RedeemShortCode(context.Context, *connect.Request[v1.RedeemShortCodeRequest]) (*connect.Response[v1.RedeemShortCodeResponse], error)
+	// StartEmailChange e-mails a link to a new address and a notice to the current one. It needs
+	// a recent sign-in.
+	StartEmailChange(context.Context, *connect.Request[v1.StartEmailChangeRequest]) (*connect.Response[v1.StartEmailChangeResponse], error)
+	// ExchangeLegacyToken trades a valid token of the identity provider the product is leaving for
+	// a session, once, so people already signed in stay signed in.
+	ExchangeLegacyToken(context.Context, *connect.Request[v1.ExchangeLegacyTokenRequest]) (*connect.Response[v1.ExchangeLegacyTokenResponse], error)
 	// GetSession returns the caller's subject and session.
 	GetSession(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.GetSessionResponse], error)
 	// ListSessions returns the caller's live sessions, most recently used first.
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
 	// RevokeSession ends one of the caller's sessions.
 	RevokeSession(context.Context, *connect.Request[v1.RevokeSessionRequest]) (*connect.Response[v1.RevokeSessionResponse], error)
-	// SignOut ends the caller's session, or all of them.
+	// SignOut ends the caller's session.
 	SignOut(context.Context, *connect.Request[v1.SignOutRequest]) (*connect.Response[v1.SignOutResponse], error)
+	// SignOutEverywhere ends every session of the caller and revokes every assistant grant.
+	SignOutEverywhere(context.Context, *connect.Request[v1.SignOutEverywhereRequest]) (*connect.Response[v1.SignOutEverywhereResponse], error)
 }
 
 // NewAuthServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -192,24 +289,46 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(authServiceMethods.ByName("StartEmailLink")),
 		connect.WithHandlerOptions(opts...),
 	)
+	authServiceDescribeEmailLinkHandler := connect.NewUnaryHandler(
+		AuthServiceDescribeEmailLinkProcedure,
+		svc.DescribeEmailLink,
+		connect.WithSchema(authServiceMethods.ByName("DescribeEmailLink")),
+		connect.WithHandlerOptions(opts...),
+	)
 	authServiceRedeemEmailLinkHandler := connect.NewUnaryHandler(
 		AuthServiceRedeemEmailLinkProcedure,
 		svc.RedeemEmailLink,
 		connect.WithSchema(authServiceMethods.ByName("RedeemEmailLink")),
 		connect.WithHandlerOptions(opts...),
 	)
+	authServiceRedeemShortCodeHandler := connect.NewUnaryHandler(
+		AuthServiceRedeemShortCodeProcedure,
+		svc.RedeemShortCode,
+		connect.WithSchema(authServiceMethods.ByName("RedeemShortCode")),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceStartEmailChangeHandler := connect.NewUnaryHandler(
+		AuthServiceStartEmailChangeProcedure,
+		svc.StartEmailChange,
+		connect.WithSchema(authServiceMethods.ByName("StartEmailChange")),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceExchangeLegacyTokenHandler := connect.NewUnaryHandler(
+		AuthServiceExchangeLegacyTokenProcedure,
+		svc.ExchangeLegacyToken,
+		connect.WithSchema(authServiceMethods.ByName("ExchangeLegacyToken")),
+		connect.WithHandlerOptions(opts...),
+	)
 	authServiceGetSessionHandler := connect.NewUnaryHandler(
 		AuthServiceGetSessionProcedure,
 		svc.GetSession,
 		connect.WithSchema(authServiceMethods.ByName("GetSession")),
-		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	authServiceListSessionsHandler := connect.NewUnaryHandler(
 		AuthServiceListSessionsProcedure,
 		svc.ListSessions,
 		connect.WithSchema(authServiceMethods.ByName("ListSessions")),
-		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	authServiceRevokeSessionHandler := connect.NewUnaryHandler(
@@ -224,12 +343,26 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(authServiceMethods.ByName("SignOut")),
 		connect.WithHandlerOptions(opts...),
 	)
+	authServiceSignOutEverywhereHandler := connect.NewUnaryHandler(
+		AuthServiceSignOutEverywhereProcedure,
+		svc.SignOutEverywhere,
+		connect.WithSchema(authServiceMethods.ByName("SignOutEverywhere")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/yodauth.v1.AuthService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AuthServiceStartEmailLinkProcedure:
 			authServiceStartEmailLinkHandler.ServeHTTP(w, r)
+		case AuthServiceDescribeEmailLinkProcedure:
+			authServiceDescribeEmailLinkHandler.ServeHTTP(w, r)
 		case AuthServiceRedeemEmailLinkProcedure:
 			authServiceRedeemEmailLinkHandler.ServeHTTP(w, r)
+		case AuthServiceRedeemShortCodeProcedure:
+			authServiceRedeemShortCodeHandler.ServeHTTP(w, r)
+		case AuthServiceStartEmailChangeProcedure:
+			authServiceStartEmailChangeHandler.ServeHTTP(w, r)
+		case AuthServiceExchangeLegacyTokenProcedure:
+			authServiceExchangeLegacyTokenHandler.ServeHTTP(w, r)
 		case AuthServiceGetSessionProcedure:
 			authServiceGetSessionHandler.ServeHTTP(w, r)
 		case AuthServiceListSessionsProcedure:
@@ -238,6 +371,8 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 			authServiceRevokeSessionHandler.ServeHTTP(w, r)
 		case AuthServiceSignOutProcedure:
 			authServiceSignOutHandler.ServeHTTP(w, r)
+		case AuthServiceSignOutEverywhereProcedure:
+			authServiceSignOutEverywhereHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -251,8 +386,24 @@ func (UnimplementedAuthServiceHandler) StartEmailLink(context.Context, *connect.
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("yodauth.v1.AuthService.StartEmailLink is not implemented"))
 }
 
+func (UnimplementedAuthServiceHandler) DescribeEmailLink(context.Context, *connect.Request[v1.DescribeEmailLinkRequest]) (*connect.Response[v1.DescribeEmailLinkResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("yodauth.v1.AuthService.DescribeEmailLink is not implemented"))
+}
+
 func (UnimplementedAuthServiceHandler) RedeemEmailLink(context.Context, *connect.Request[v1.RedeemEmailLinkRequest]) (*connect.Response[v1.RedeemEmailLinkResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("yodauth.v1.AuthService.RedeemEmailLink is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) RedeemShortCode(context.Context, *connect.Request[v1.RedeemShortCodeRequest]) (*connect.Response[v1.RedeemShortCodeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("yodauth.v1.AuthService.RedeemShortCode is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) StartEmailChange(context.Context, *connect.Request[v1.StartEmailChangeRequest]) (*connect.Response[v1.StartEmailChangeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("yodauth.v1.AuthService.StartEmailChange is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) ExchangeLegacyToken(context.Context, *connect.Request[v1.ExchangeLegacyTokenRequest]) (*connect.Response[v1.ExchangeLegacyTokenResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("yodauth.v1.AuthService.ExchangeLegacyToken is not implemented"))
 }
 
 func (UnimplementedAuthServiceHandler) GetSession(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.GetSessionResponse], error) {
@@ -269,4 +420,8 @@ func (UnimplementedAuthServiceHandler) RevokeSession(context.Context, *connect.R
 
 func (UnimplementedAuthServiceHandler) SignOut(context.Context, *connect.Request[v1.SignOutRequest]) (*connect.Response[v1.SignOutResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("yodauth.v1.AuthService.SignOut is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) SignOutEverywhere(context.Context, *connect.Request[v1.SignOutEverywhereRequest]) (*connect.Response[v1.SignOutEverywhereResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("yodauth.v1.AuthService.SignOutEverywhere is not implemented"))
 }

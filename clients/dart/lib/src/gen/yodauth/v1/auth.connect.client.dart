@@ -9,11 +9,12 @@ import "auth.connect.spec.dart" as specs;
 
 /// AuthService is what first-party clients call to sign in and manage their sessions.
 /// Browsers authenticate with an HttpOnly cookie the server sets; native clients send
-/// "Authorization: Bearer <token>". A request carrying both is refused.
+/// "Authorization: Bearer <token>". A request carrying both is refused, and so is any call made
+/// with an assistant's (OAuth) token.
 /// Every failure carries a Failure detail; clients branch on Failure.reason, never on a message.
 extension type AuthServiceClient (connect.Transport _transport) {
-  /// StartEmailLink e-mails a one-time link. For SIGN_IN it answers the same whether or not the
-  /// address is known or admitted. VERIFY_EMAIL and CHANGE_EMAIL need a signed-in caller.
+  /// StartEmailLink e-mails a sign-in link and a short code. It answers the same whether or not
+  /// the address is known or admitted.
   Future<yodauthv1auth.StartEmailLinkResponse> startEmailLink(
     yodauthv1auth.StartEmailLinkRequest input, {
     connect.Headers? headers,
@@ -31,8 +32,26 @@ extension type AuthServiceClient (connect.Transport _transport) {
     );
   }
 
-  /// RedeemEmailLink consumes the code from a link. For SIGN_IN it starts a session: a browser
-  /// caller gets a cookie, any other caller gets the token in the response.
+  /// DescribeEmailLink tells a redemption page what a link is for without spending it, so the
+  /// page can show a button. Mail scanners load pages; only people press buttons.
+  Future<yodauthv1auth.DescribeEmailLinkResponse> describeEmailLink(
+    yodauthv1auth.DescribeEmailLinkRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.AuthService.describeEmailLink,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// RedeemEmailLink spends the code from a link's fragment.
   Future<yodauthv1auth.RedeemEmailLinkResponse> redeemEmailLink(
     yodauthv1auth.RedeemEmailLinkRequest input, {
     connect.Headers? headers,
@@ -42,6 +61,62 @@ extension type AuthServiceClient (connect.Transport _transport) {
   }) {
     return connect.Client(_transport).unary(
       specs.AuthService.redeemEmailLink,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// RedeemShortCode spends the short code from the same e-mail, on the device that started it.
+  Future<yodauthv1auth.RedeemShortCodeResponse> redeemShortCode(
+    yodauthv1auth.RedeemShortCodeRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.AuthService.redeemShortCode,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// StartEmailChange e-mails a link to a new address and a notice to the current one. It needs
+  /// a recent sign-in.
+  Future<yodauthv1auth.StartEmailChangeResponse> startEmailChange(
+    yodauthv1auth.StartEmailChangeRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.AuthService.startEmailChange,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// ExchangeLegacyToken trades a valid token of the identity provider the product is leaving for
+  /// a session, once, so people already signed in stay signed in.
+  Future<yodauthv1auth.ExchangeLegacyTokenResponse> exchangeLegacyToken(
+    yodauthv1auth.ExchangeLegacyTokenRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.AuthService.exchangeLegacyToken,
       input,
       signal: signal,
       headers: headers,
@@ -104,7 +179,7 @@ extension type AuthServiceClient (connect.Transport _transport) {
     );
   }
 
-  /// SignOut ends the caller's session, or all of them.
+  /// SignOut ends the caller's session.
   Future<yodauthv1auth.SignOutResponse> signOut(
     yodauthv1auth.SignOutRequest input, {
     connect.Headers? headers,
@@ -114,6 +189,24 @@ extension type AuthServiceClient (connect.Transport _transport) {
   }) {
     return connect.Client(_transport).unary(
       specs.AuthService.signOut,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// SignOutEverywhere ends every session of the caller and revokes every assistant grant.
+  Future<yodauthv1auth.SignOutEverywhereResponse> signOutEverywhere(
+    yodauthv1auth.SignOutEverywhereRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.AuthService.signOutEverywhere,
       input,
       signal: signal,
       headers: headers,

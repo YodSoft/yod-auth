@@ -21,6 +21,9 @@ var codes = map[yodauth.Reason]connect.Code{
 	yodauth.ReasonInvalidArgument:     connect.CodeInvalidArgument,
 	yodauth.ReasonExists:              connect.CodeAlreadyExists,
 	yodauth.ReasonNotFound:            connect.CodeNotFound,
+	yodauth.ReasonStaleSignIn:         connect.CodeFailedPrecondition,
+	yodauth.ReasonAssistantRefused:    connect.CodePermissionDenied,
+	yodauth.ReasonUnavailable:         connect.CodeUnavailable,
 }
 
 // toConnect turns an error into a Connect error with a Failure detail. Errors that are not typed

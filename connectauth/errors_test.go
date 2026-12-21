@@ -38,7 +38,7 @@ func TestRetryAfterDetail(t *testing.T) {
 // Every reason the library defines must reach the wire with a code other than Unknown, and with
 // the same number in the proto enum.
 func TestEveryReasonMapped(t *testing.T) {
-	for r := yodauth.ReasonUnauthenticated; r <= yodauth.ReasonNotFound; r++ {
+	for r := yodauth.ReasonUnauthenticated; r <= yodauth.ReasonUnavailable; r++ {
 		if _, ok := codes[r]; !ok {
 			t.Errorf("reason %v has no code", r)
 		}

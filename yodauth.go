@@ -37,9 +37,12 @@ type NewSubject struct {
 // Method names how a session was obtained.
 type Method string
 
-// Methods. Later phases add password, id_token and passkey.
+// Methods. Later phases add password and id_token.
 const (
 	MethodEmailLink Method = "email_link"
+	// MethodLegacy marks a session traded for a token of the identity provider the product is
+	// leaving. Its AuthenticatedAt is zero: nobody proved anything to this library.
+	MethodLegacy Method = "legacy"
 )
 
 // PrincipalKind tells what kind of credential authenticated a call.
@@ -54,16 +57,20 @@ const (
 // Principal is who is calling. The connectauth interceptor puts it in the context of every
 // authenticated call.
 type Principal struct {
-	Subject         string
-	SessionID       string // public, non-secret id of the session or grant
-	Method          Method
-	AuthenticatedAt time.Time
-	Kind            PrincipalKind
+	Subject string
+	Kind    PrincipalKind
+	Method  Method
 
-	// Set only for KindOAuthAccess.
+	// Set only for KindSession.
+	SessionID       string // public, non-secret id
+	AuthenticatedAt time.Time
+
+	// Set only for KindOAuthAccess. AuthenticatedAt stays zero for these, so no step-up check
+	// can ever pass on an assistant's token.
+	GrantID  string
 	ClientID string
 	Scopes   []string
-	GrantID  string
+	Resource string
 }
 
 type principalKey struct{}
@@ -77,6 +84,19 @@ func WithPrincipal(ctx context.Context, p Principal) context.Context {
 func PrincipalFrom(ctx context.Context) (Principal, bool) {
 	p, ok := ctx.Value(principalKey{}).(Principal)
 	return p, ok
+}
+
+// DefaultStepUp is how recent a sign-in must be before a sensitive action when the product does
+// not say otherwise.
+const DefaultStepUp = 10 * time.Minute
+
+// RequireRecentSignIn returns ErrStaleSignIn unless p signed in within maxAge of now. Products
+// call it before sensitive actions (change e-mail, delete account, connect an assistant).
+func RequireRecentSignIn(p Principal, now time.Time, maxAge time.Duration) error {
+	if p.Kind != KindSession || p.AuthenticatedAt.IsZero() || now.Sub(p.AuthenticatedAt) > maxAge {
+		return ErrStaleSignIn
+	}
+	return nil
 }
 
 // RequirePrincipal returns the principal of the call, or ErrUnauthenticated.

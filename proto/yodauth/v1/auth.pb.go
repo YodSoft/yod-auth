@@ -26,13 +26,10 @@ const (
 type LinkPurpose int32
 
 const (
-	LinkPurpose_LINK_PURPOSE_UNSPECIFIED  LinkPurpose = 0
-	LinkPurpose_LINK_PURPOSE_SIGN_IN      LinkPurpose = 1
-	LinkPurpose_LINK_PURPOSE_VERIFY_EMAIL LinkPurpose = 2
-	LinkPurpose_LINK_PURPOSE_CHANGE_EMAIL LinkPurpose = 3
-	// Invitations are started by the product's own code, never through this service; the value
-	// exists so a redeemed invite can say what it was.
-	LinkPurpose_LINK_PURPOSE_INVITE LinkPurpose = 4
+	LinkPurpose_LINK_PURPOSE_UNSPECIFIED    LinkPurpose = 0
+	LinkPurpose_LINK_PURPOSE_SIGN_IN        LinkPurpose = 1
+	LinkPurpose_LINK_PURPOSE_CHANGE_EMAIL   LinkPurpose = 2
+	LinkPurpose_LINK_PURPOSE_RESET_PASSWORD LinkPurpose = 3
 )
 
 // Enum value maps for LinkPurpose.
@@ -40,16 +37,14 @@ var (
 	LinkPurpose_name = map[int32]string{
 		0: "LINK_PURPOSE_UNSPECIFIED",
 		1: "LINK_PURPOSE_SIGN_IN",
-		2: "LINK_PURPOSE_VERIFY_EMAIL",
-		3: "LINK_PURPOSE_CHANGE_EMAIL",
-		4: "LINK_PURPOSE_INVITE",
+		2: "LINK_PURPOSE_CHANGE_EMAIL",
+		3: "LINK_PURPOSE_RESET_PASSWORD",
 	}
 	LinkPurpose_value = map[string]int32{
-		"LINK_PURPOSE_UNSPECIFIED":  0,
-		"LINK_PURPOSE_SIGN_IN":      1,
-		"LINK_PURPOSE_VERIFY_EMAIL": 2,
-		"LINK_PURPOSE_CHANGE_EMAIL": 3,
-		"LINK_PURPOSE_INVITE":       4,
+		"LINK_PURPOSE_UNSPECIFIED":    0,
+		"LINK_PURPOSE_SIGN_IN":        1,
+		"LINK_PURPOSE_CHANGE_EMAIL":   2,
+		"LINK_PURPOSE_RESET_PASSWORD": 3,
 	}
 )
 
@@ -86,7 +81,7 @@ const (
 	Failure_REASON_UNSPECIFIED           Failure_Reason = 0
 	Failure_REASON_UNAUTHENTICATED       Failure_Reason = 1
 	Failure_REASON_AMBIGUOUS_CREDENTIALS Failure_Reason = 2
-	// The link is unknown, used or expired. Ask for a new one.
+	// The link or short code is unknown, used or expired. Ask for a new one.
 	Failure_REASON_LINK_GONE        Failure_Reason = 3
 	Failure_REASON_NOT_ADMITTED     Failure_Reason = 4
 	Failure_REASON_DISABLED         Failure_Reason = 5
@@ -95,6 +90,11 @@ const (
 	Failure_REASON_INVALID_ARGUMENT Failure_Reason = 8
 	Failure_REASON_EXISTS           Failure_Reason = 9
 	Failure_REASON_NOT_FOUND        Failure_Reason = 10
+	// The action needs a recent sign-in. Sign in again, then retry.
+	Failure_REASON_STALE_SIGN_IN Failure_Reason = 11
+	// An assistant's token may not call this.
+	Failure_REASON_ASSISTANT_REFUSED Failure_Reason = 12
+	Failure_REASON_UNAVAILABLE       Failure_Reason = 13
 )
 
 // Enum value maps for Failure_Reason.
@@ -111,6 +111,9 @@ var (
 		8:  "REASON_INVALID_ARGUMENT",
 		9:  "REASON_EXISTS",
 		10: "REASON_NOT_FOUND",
+		11: "REASON_STALE_SIGN_IN",
+		12: "REASON_ASSISTANT_REFUSED",
+		13: "REASON_UNAVAILABLE",
 	}
 	Failure_Reason_value = map[string]int32{
 		"REASON_UNSPECIFIED":           0,
@@ -124,6 +127,9 @@ var (
 		"REASON_INVALID_ARGUMENT":      8,
 		"REASON_EXISTS":                9,
 		"REASON_NOT_FOUND":             10,
+		"REASON_STALE_SIGN_IN":         11,
+		"REASON_ASSISTANT_REFUSED":     12,
+		"REASON_UNAVAILABLE":           13,
 	}
 )
 
@@ -151,7 +157,7 @@ func (x Failure_Reason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Failure_Reason.Descriptor instead.
 func (Failure_Reason) EnumDescriptor() ([]byte, []int) {
-	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{14, 0}
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{25, 0}
 }
 
 type Subject struct {
@@ -221,9 +227,10 @@ type Session struct {
 	CreatedAt       *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	AuthenticatedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=authenticated_at,json=authenticatedAt,proto3" json:"authenticated_at,omitempty"`
 	LastSeenAt      *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=last_seen_at,json=lastSeenAt,proto3" json:"last_seen_at,omitempty"`
-	UserAgent       string                 `protobuf:"bytes,6,opt,name=user_agent,json=userAgent,proto3" json:"user_agent,omitempty"`
+	ExpiresAt       *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	UserAgent       string                 `protobuf:"bytes,7,opt,name=user_agent,json=userAgent,proto3" json:"user_agent,omitempty"`
 	// True for the session that made the call.
-	Current       bool `protobuf:"varint,7,opt,name=current,proto3" json:"current,omitempty"`
+	Current       bool `protobuf:"varint,8,opt,name=current,proto3" json:"current,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -293,6 +300,13 @@ func (x *Session) GetLastSeenAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Session) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
 func (x *Session) GetUserAgent() string {
 	if x != nil {
 		return x.UserAgent
@@ -307,19 +321,108 @@ func (x *Session) GetCurrent() bool {
 	return false
 }
 
-type StartEmailLinkRequest struct {
+// Redemption is the outcome of spending a link or a short code.
+type Redemption struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
-	Email   string                 `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty"`
-	Purpose LinkPurpose            `protobuf:"varint,2,opt,name=purpose,proto3,enum=yodauth.v1.LinkPurpose" json:"purpose,omitempty"`
-	// A path on the app to continue to after redemption, e.g. "/settings". Optional.
-	ContinuePath  string `protobuf:"bytes,3,opt,name=continue_path,json=continuePath,proto3" json:"continue_path,omitempty"`
+	Purpose LinkPurpose            `protobuf:"varint,1,opt,name=purpose,proto3,enum=yodauth.v1.LinkPurpose" json:"purpose,omitempty"`
+	Subject *Subject               `protobuf:"bytes,2,opt,name=subject,proto3" json:"subject,omitempty"`
+	// The subject was created by this redemption.
+	Created bool `protobuf:"varint,3,opt,name=created,proto3" json:"created,omitempty"`
+	// The route name the app should show next, from the product's allow-list.
+	Route string `protobuf:"bytes,4,opt,name=route,proto3" json:"route,omitempty"`
+	// Set when a session was started.
+	Session *Session `protobuf:"bytes,5,opt,name=session,proto3" json:"session,omitempty"`
+	// The session token, for non-browser callers only. Browsers get a cookie instead and this is
+	// empty, so the token never reaches JavaScript.
+	Token         string `protobuf:"bytes,6,opt,name=token,proto3" json:"token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Redemption) Reset() {
+	*x = Redemption{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Redemption) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Redemption) ProtoMessage() {}
+
+func (x *Redemption) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Redemption.ProtoReflect.Descriptor instead.
+func (*Redemption) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *Redemption) GetPurpose() LinkPurpose {
+	if x != nil {
+		return x.Purpose
+	}
+	return LinkPurpose_LINK_PURPOSE_UNSPECIFIED
+}
+
+func (x *Redemption) GetSubject() *Subject {
+	if x != nil {
+		return x.Subject
+	}
+	return nil
+}
+
+func (x *Redemption) GetCreated() bool {
+	if x != nil {
+		return x.Created
+	}
+	return false
+}
+
+func (x *Redemption) GetRoute() string {
+	if x != nil {
+		return x.Route
+	}
+	return ""
+}
+
+func (x *Redemption) GetSession() *Session {
+	if x != nil {
+		return x.Session
+	}
+	return nil
+}
+
+func (x *Redemption) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+type StartEmailLinkRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Email string                 `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty"`
+	// A route name from the product's allow-list; empty for the default.
+	Route         string `protobuf:"bytes,2,opt,name=route,proto3" json:"route,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *StartEmailLinkRequest) Reset() {
 	*x = StartEmailLinkRequest{}
-	mi := &file_yodauth_v1_auth_proto_msgTypes[2]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -331,7 +434,7 @@ func (x *StartEmailLinkRequest) String() string {
 func (*StartEmailLinkRequest) ProtoMessage() {}
 
 func (x *StartEmailLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_yodauth_v1_auth_proto_msgTypes[2]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -344,7 +447,7 @@ func (x *StartEmailLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartEmailLinkRequest.ProtoReflect.Descriptor instead.
 func (*StartEmailLinkRequest) Descriptor() ([]byte, []int) {
-	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{2}
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *StartEmailLinkRequest) GetEmail() string {
@@ -354,29 +457,24 @@ func (x *StartEmailLinkRequest) GetEmail() string {
 	return ""
 }
 
-func (x *StartEmailLinkRequest) GetPurpose() LinkPurpose {
+func (x *StartEmailLinkRequest) GetRoute() string {
 	if x != nil {
-		return x.Purpose
-	}
-	return LinkPurpose_LINK_PURPOSE_UNSPECIFIED
-}
-
-func (x *StartEmailLinkRequest) GetContinuePath() string {
-	if x != nil {
-		return x.ContinuePath
+		return x.Route
 	}
 	return ""
 }
 
 type StartEmailLinkResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Identifies this request; RedeemShortCode needs it.
+	FlowId        string `protobuf:"bytes,1,opt,name=flow_id,json=flowId,proto3" json:"flow_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *StartEmailLinkResponse) Reset() {
 	*x = StartEmailLinkResponse{}
-	mi := &file_yodauth_v1_auth_proto_msgTypes[3]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -388,7 +486,7 @@ func (x *StartEmailLinkResponse) String() string {
 func (*StartEmailLinkResponse) ProtoMessage() {}
 
 func (x *StartEmailLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_yodauth_v1_auth_proto_msgTypes[3]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -401,20 +499,131 @@ func (x *StartEmailLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartEmailLinkResponse.ProtoReflect.Descriptor instead.
 func (*StartEmailLinkResponse) Descriptor() ([]byte, []int) {
-	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{3}
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *StartEmailLinkResponse) GetFlowId() string {
+	if x != nil {
+		return x.FlowId
+	}
+	return ""
+}
+
+type DescribeEmailLinkRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Code          string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DescribeEmailLinkRequest) Reset() {
+	*x = DescribeEmailLinkRequest{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DescribeEmailLinkRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DescribeEmailLinkRequest) ProtoMessage() {}
+
+func (x *DescribeEmailLinkRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DescribeEmailLinkRequest.ProtoReflect.Descriptor instead.
+func (*DescribeEmailLinkRequest) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *DescribeEmailLinkRequest) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+type DescribeEmailLinkResponse struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Purpose LinkPurpose            `protobuf:"varint,1,opt,name=purpose,proto3,enum=yodauth.v1.LinkPurpose" json:"purpose,omitempty"`
+	// e.g. "a**@example.com".
+	EmailMasked   string `protobuf:"bytes,2,opt,name=email_masked,json=emailMasked,proto3" json:"email_masked,omitempty"`
+	Route         string `protobuf:"bytes,3,opt,name=route,proto3" json:"route,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DescribeEmailLinkResponse) Reset() {
+	*x = DescribeEmailLinkResponse{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DescribeEmailLinkResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DescribeEmailLinkResponse) ProtoMessage() {}
+
+func (x *DescribeEmailLinkResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DescribeEmailLinkResponse.ProtoReflect.Descriptor instead.
+func (*DescribeEmailLinkResponse) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *DescribeEmailLinkResponse) GetPurpose() LinkPurpose {
+	if x != nil {
+		return x.Purpose
+	}
+	return LinkPurpose_LINK_PURPOSE_UNSPECIFIED
+}
+
+func (x *DescribeEmailLinkResponse) GetEmailMasked() string {
+	if x != nil {
+		return x.EmailMasked
+	}
+	return ""
+}
+
+func (x *DescribeEmailLinkResponse) GetRoute() string {
+	if x != nil {
+		return x.Route
+	}
+	return ""
 }
 
 type RedeemEmailLinkRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The code from the link's fragment.
-	Code          string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Code          string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RedeemEmailLinkRequest) Reset() {
 	*x = RedeemEmailLinkRequest{}
-	mi := &file_yodauth_v1_auth_proto_msgTypes[4]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -426,7 +635,7 @@ func (x *RedeemEmailLinkRequest) String() string {
 func (*RedeemEmailLinkRequest) ProtoMessage() {}
 
 func (x *RedeemEmailLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_yodauth_v1_auth_proto_msgTypes[4]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -439,7 +648,7 @@ func (x *RedeemEmailLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RedeemEmailLinkRequest.ProtoReflect.Descriptor instead.
 func (*RedeemEmailLinkRequest) Descriptor() ([]byte, []int) {
-	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{4}
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *RedeemEmailLinkRequest) GetCode() string {
@@ -450,24 +659,15 @@ func (x *RedeemEmailLinkRequest) GetCode() string {
 }
 
 type RedeemEmailLinkResponse struct {
-	state   protoimpl.MessageState `protogen:"open.v1"`
-	Purpose LinkPurpose            `protobuf:"varint,1,opt,name=purpose,proto3,enum=yodauth.v1.LinkPurpose" json:"purpose,omitempty"`
-	Subject *Subject               `protobuf:"bytes,2,opt,name=subject,proto3" json:"subject,omitempty"`
-	// The subject was created by this redemption.
-	Created      bool   `protobuf:"varint,3,opt,name=created,proto3" json:"created,omitempty"`
-	ContinuePath string `protobuf:"bytes,4,opt,name=continue_path,json=continuePath,proto3" json:"continue_path,omitempty"`
-	// Set when a session was started.
-	Session *Session `protobuf:"bytes,5,opt,name=session,proto3" json:"session,omitempty"`
-	// The session token, for non-browser callers only. Browsers get a cookie instead and this is
-	// empty, so the token never reaches JavaScript.
-	Token         string `protobuf:"bytes,6,opt,name=token,proto3" json:"token,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Redemption    *Redemption            `protobuf:"bytes,1,opt,name=redemption,proto3" json:"redemption,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RedeemEmailLinkResponse) Reset() {
 	*x = RedeemEmailLinkResponse{}
-	mi := &file_yodauth_v1_auth_proto_msgTypes[5]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -479,7 +679,7 @@ func (x *RedeemEmailLinkResponse) String() string {
 func (*RedeemEmailLinkResponse) ProtoMessage() {}
 
 func (x *RedeemEmailLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_yodauth_v1_auth_proto_msgTypes[5]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -492,45 +692,307 @@ func (x *RedeemEmailLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RedeemEmailLinkResponse.ProtoReflect.Descriptor instead.
 func (*RedeemEmailLinkResponse) Descriptor() ([]byte, []int) {
-	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{5}
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{8}
 }
 
-func (x *RedeemEmailLinkResponse) GetPurpose() LinkPurpose {
+func (x *RedeemEmailLinkResponse) GetRedemption() *Redemption {
 	if x != nil {
-		return x.Purpose
+		return x.Redemption
 	}
-	return LinkPurpose_LINK_PURPOSE_UNSPECIFIED
+	return nil
 }
 
-func (x *RedeemEmailLinkResponse) GetSubject() *Subject {
+type RedeemShortCodeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FlowId        string                 `protobuf:"bytes,1,opt,name=flow_id,json=flowId,proto3" json:"flow_id,omitempty"`
+	ShortCode     string                 `protobuf:"bytes,2,opt,name=short_code,json=shortCode,proto3" json:"short_code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RedeemShortCodeRequest) Reset() {
+	*x = RedeemShortCodeRequest{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RedeemShortCodeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RedeemShortCodeRequest) ProtoMessage() {}
+
+func (x *RedeemShortCodeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RedeemShortCodeRequest.ProtoReflect.Descriptor instead.
+func (*RedeemShortCodeRequest) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *RedeemShortCodeRequest) GetFlowId() string {
+	if x != nil {
+		return x.FlowId
+	}
+	return ""
+}
+
+func (x *RedeemShortCodeRequest) GetShortCode() string {
+	if x != nil {
+		return x.ShortCode
+	}
+	return ""
+}
+
+type RedeemShortCodeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Redemption    *Redemption            `protobuf:"bytes,1,opt,name=redemption,proto3" json:"redemption,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RedeemShortCodeResponse) Reset() {
+	*x = RedeemShortCodeResponse{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RedeemShortCodeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RedeemShortCodeResponse) ProtoMessage() {}
+
+func (x *RedeemShortCodeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RedeemShortCodeResponse.ProtoReflect.Descriptor instead.
+func (*RedeemShortCodeResponse) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *RedeemShortCodeResponse) GetRedemption() *Redemption {
+	if x != nil {
+		return x.Redemption
+	}
+	return nil
+}
+
+type StartEmailChangeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	NewEmail      string                 `protobuf:"bytes,1,opt,name=new_email,json=newEmail,proto3" json:"new_email,omitempty"`
+	Route         string                 `protobuf:"bytes,2,opt,name=route,proto3" json:"route,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartEmailChangeRequest) Reset() {
+	*x = StartEmailChangeRequest{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartEmailChangeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartEmailChangeRequest) ProtoMessage() {}
+
+func (x *StartEmailChangeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartEmailChangeRequest.ProtoReflect.Descriptor instead.
+func (*StartEmailChangeRequest) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *StartEmailChangeRequest) GetNewEmail() string {
+	if x != nil {
+		return x.NewEmail
+	}
+	return ""
+}
+
+func (x *StartEmailChangeRequest) GetRoute() string {
+	if x != nil {
+		return x.Route
+	}
+	return ""
+}
+
+type StartEmailChangeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FlowId        string                 `protobuf:"bytes,1,opt,name=flow_id,json=flowId,proto3" json:"flow_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartEmailChangeResponse) Reset() {
+	*x = StartEmailChangeResponse{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartEmailChangeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartEmailChangeResponse) ProtoMessage() {}
+
+func (x *StartEmailChangeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartEmailChangeResponse.ProtoReflect.Descriptor instead.
+func (*StartEmailChangeResponse) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *StartEmailChangeResponse) GetFlowId() string {
+	if x != nil {
+		return x.FlowId
+	}
+	return ""
+}
+
+type ExchangeLegacyTokenRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	LegacyToken   string                 `protobuf:"bytes,1,opt,name=legacy_token,json=legacyToken,proto3" json:"legacy_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExchangeLegacyTokenRequest) Reset() {
+	*x = ExchangeLegacyTokenRequest{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExchangeLegacyTokenRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExchangeLegacyTokenRequest) ProtoMessage() {}
+
+func (x *ExchangeLegacyTokenRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExchangeLegacyTokenRequest.ProtoReflect.Descriptor instead.
+func (*ExchangeLegacyTokenRequest) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ExchangeLegacyTokenRequest) GetLegacyToken() string {
+	if x != nil {
+		return x.LegacyToken
+	}
+	return ""
+}
+
+type ExchangeLegacyTokenResponse struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Subject *Subject               `protobuf:"bytes,1,opt,name=subject,proto3" json:"subject,omitempty"`
+	Session *Session               `protobuf:"bytes,2,opt,name=session,proto3" json:"session,omitempty"`
+	// As in Redemption: empty for browsers, which get a cookie.
+	Token         string `protobuf:"bytes,3,opt,name=token,proto3" json:"token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExchangeLegacyTokenResponse) Reset() {
+	*x = ExchangeLegacyTokenResponse{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExchangeLegacyTokenResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExchangeLegacyTokenResponse) ProtoMessage() {}
+
+func (x *ExchangeLegacyTokenResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExchangeLegacyTokenResponse.ProtoReflect.Descriptor instead.
+func (*ExchangeLegacyTokenResponse) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ExchangeLegacyTokenResponse) GetSubject() *Subject {
 	if x != nil {
 		return x.Subject
 	}
 	return nil
 }
 
-func (x *RedeemEmailLinkResponse) GetCreated() bool {
-	if x != nil {
-		return x.Created
-	}
-	return false
-}
-
-func (x *RedeemEmailLinkResponse) GetContinuePath() string {
-	if x != nil {
-		return x.ContinuePath
-	}
-	return ""
-}
-
-func (x *RedeemEmailLinkResponse) GetSession() *Session {
+func (x *ExchangeLegacyTokenResponse) GetSession() *Session {
 	if x != nil {
 		return x.Session
 	}
 	return nil
 }
 
-func (x *RedeemEmailLinkResponse) GetToken() string {
+func (x *ExchangeLegacyTokenResponse) GetToken() string {
 	if x != nil {
 		return x.Token
 	}
@@ -545,7 +1007,7 @@ type GetSessionRequest struct {
 
 func (x *GetSessionRequest) Reset() {
 	*x = GetSessionRequest{}
-	mi := &file_yodauth_v1_auth_proto_msgTypes[6]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -557,7 +1019,7 @@ func (x *GetSessionRequest) String() string {
 func (*GetSessionRequest) ProtoMessage() {}
 
 func (x *GetSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_yodauth_v1_auth_proto_msgTypes[6]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -570,7 +1032,7 @@ func (x *GetSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSessionRequest.ProtoReflect.Descriptor instead.
 func (*GetSessionRequest) Descriptor() ([]byte, []int) {
-	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{6}
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{15}
 }
 
 type GetSessionResponse struct {
@@ -583,7 +1045,7 @@ type GetSessionResponse struct {
 
 func (x *GetSessionResponse) Reset() {
 	*x = GetSessionResponse{}
-	mi := &file_yodauth_v1_auth_proto_msgTypes[7]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -595,7 +1057,7 @@ func (x *GetSessionResponse) String() string {
 func (*GetSessionResponse) ProtoMessage() {}
 
 func (x *GetSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_yodauth_v1_auth_proto_msgTypes[7]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -608,7 +1070,7 @@ func (x *GetSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSessionResponse.ProtoReflect.Descriptor instead.
 func (*GetSessionResponse) Descriptor() ([]byte, []int) {
-	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{7}
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetSessionResponse) GetSubject() *Subject {
@@ -633,7 +1095,7 @@ type ListSessionsRequest struct {
 
 func (x *ListSessionsRequest) Reset() {
 	*x = ListSessionsRequest{}
-	mi := &file_yodauth_v1_auth_proto_msgTypes[8]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -645,7 +1107,7 @@ func (x *ListSessionsRequest) String() string {
 func (*ListSessionsRequest) ProtoMessage() {}
 
 func (x *ListSessionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_yodauth_v1_auth_proto_msgTypes[8]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -658,7 +1120,7 @@ func (x *ListSessionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSessionsRequest.ProtoReflect.Descriptor instead.
 func (*ListSessionsRequest) Descriptor() ([]byte, []int) {
-	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{8}
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{17}
 }
 
 type ListSessionsResponse struct {
@@ -670,7 +1132,7 @@ type ListSessionsResponse struct {
 
 func (x *ListSessionsResponse) Reset() {
 	*x = ListSessionsResponse{}
-	mi := &file_yodauth_v1_auth_proto_msgTypes[9]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -682,7 +1144,7 @@ func (x *ListSessionsResponse) String() string {
 func (*ListSessionsResponse) ProtoMessage() {}
 
 func (x *ListSessionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_yodauth_v1_auth_proto_msgTypes[9]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -695,7 +1157,7 @@ func (x *ListSessionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSessionsResponse.ProtoReflect.Descriptor instead.
 func (*ListSessionsResponse) Descriptor() ([]byte, []int) {
-	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{9}
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ListSessionsResponse) GetSessions() []*Session {
@@ -714,7 +1176,7 @@ type RevokeSessionRequest struct {
 
 func (x *RevokeSessionRequest) Reset() {
 	*x = RevokeSessionRequest{}
-	mi := &file_yodauth_v1_auth_proto_msgTypes[10]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -726,7 +1188,7 @@ func (x *RevokeSessionRequest) String() string {
 func (*RevokeSessionRequest) ProtoMessage() {}
 
 func (x *RevokeSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_yodauth_v1_auth_proto_msgTypes[10]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -739,7 +1201,7 @@ func (x *RevokeSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeSessionRequest.ProtoReflect.Descriptor instead.
 func (*RevokeSessionRequest) Descriptor() ([]byte, []int) {
-	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{10}
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *RevokeSessionRequest) GetSessionId() string {
@@ -757,7 +1219,7 @@ type RevokeSessionResponse struct {
 
 func (x *RevokeSessionResponse) Reset() {
 	*x = RevokeSessionResponse{}
-	mi := &file_yodauth_v1_auth_proto_msgTypes[11]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -769,7 +1231,7 @@ func (x *RevokeSessionResponse) String() string {
 func (*RevokeSessionResponse) ProtoMessage() {}
 
 func (x *RevokeSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_yodauth_v1_auth_proto_msgTypes[11]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -782,20 +1244,18 @@ func (x *RevokeSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeSessionResponse.ProtoReflect.Descriptor instead.
 func (*RevokeSessionResponse) Descriptor() ([]byte, []int) {
-	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{11}
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{20}
 }
 
 type SignOutRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// End every session of the subject, this one included.
-	Everywhere    bool `protobuf:"varint,1,opt,name=everywhere,proto3" json:"everywhere,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SignOutRequest) Reset() {
 	*x = SignOutRequest{}
-	mi := &file_yodauth_v1_auth_proto_msgTypes[12]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -807,7 +1267,7 @@ func (x *SignOutRequest) String() string {
 func (*SignOutRequest) ProtoMessage() {}
 
 func (x *SignOutRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_yodauth_v1_auth_proto_msgTypes[12]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -820,14 +1280,7 @@ func (x *SignOutRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignOutRequest.ProtoReflect.Descriptor instead.
 func (*SignOutRequest) Descriptor() ([]byte, []int) {
-	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{12}
-}
-
-func (x *SignOutRequest) GetEverywhere() bool {
-	if x != nil {
-		return x.Everywhere
-	}
-	return false
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{21}
 }
 
 type SignOutResponse struct {
@@ -838,7 +1291,7 @@ type SignOutResponse struct {
 
 func (x *SignOutResponse) Reset() {
 	*x = SignOutResponse{}
-	mi := &file_yodauth_v1_auth_proto_msgTypes[13]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -850,7 +1303,7 @@ func (x *SignOutResponse) String() string {
 func (*SignOutResponse) ProtoMessage() {}
 
 func (x *SignOutResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_yodauth_v1_auth_proto_msgTypes[13]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -863,7 +1316,79 @@ func (x *SignOutResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignOutResponse.ProtoReflect.Descriptor instead.
 func (*SignOutResponse) Descriptor() ([]byte, []int) {
-	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{13}
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{22}
+}
+
+type SignOutEverywhereRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SignOutEverywhereRequest) Reset() {
+	*x = SignOutEverywhereRequest{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SignOutEverywhereRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SignOutEverywhereRequest) ProtoMessage() {}
+
+func (x *SignOutEverywhereRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SignOutEverywhereRequest.ProtoReflect.Descriptor instead.
+func (*SignOutEverywhereRequest) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{23}
+}
+
+type SignOutEverywhereResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SignOutEverywhereResponse) Reset() {
+	*x = SignOutEverywhereResponse{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SignOutEverywhereResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SignOutEverywhereResponse) ProtoMessage() {}
+
+func (x *SignOutEverywhereResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SignOutEverywhereResponse.ProtoReflect.Descriptor instead.
+func (*SignOutEverywhereResponse) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{24}
 }
 
 // Failure is the error detail of every failed call.
@@ -878,7 +1403,7 @@ type Failure struct {
 
 func (x *Failure) Reset() {
 	*x = Failure{}
-	mi := &file_yodauth_v1_auth_proto_msgTypes[14]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -890,7 +1415,7 @@ func (x *Failure) String() string {
 func (*Failure) ProtoMessage() {}
 
 func (x *Failure) ProtoReflect() protoreflect.Message {
-	mi := &file_yodauth_v1_auth_proto_msgTypes[14]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -903,7 +1428,7 @@ func (x *Failure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Failure.ProtoReflect.Descriptor instead.
 func (*Failure) Descriptor() ([]byte, []int) {
-	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{14}
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *Failure) GetReason() Failure_Reason {
@@ -929,7 +1454,7 @@ const file_yodauth_v1_auth_proto_rawDesc = "" +
 	"\aSubject\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12%\n" +
-	"\x0eemail_verified\x18\x03 \x01(\bR\remailVerified\"\xaa\x02\n" +
+	"\x0eemail_verified\x18\x03 \x01(\bR\remailVerified\"\xe5\x02\n" +
 	"\aSession\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06method\x18\x02 \x01(\tR\x06method\x129\n" +
@@ -937,24 +1462,56 @@ const file_yodauth_v1_auth_proto_rawDesc = "" +
 	"created_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12E\n" +
 	"\x10authenticated_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x0fauthenticatedAt\x12<\n" +
 	"\flast_seen_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"lastSeenAt\x12\x1d\n" +
+	"lastSeenAt\x129\n" +
 	"\n" +
-	"user_agent\x18\x06 \x01(\tR\tuserAgent\x12\x18\n" +
-	"\acurrent\x18\a \x01(\bR\acurrent\"\x85\x01\n" +
-	"\x15StartEmailLinkRequest\x12\x14\n" +
-	"\x05email\x18\x01 \x01(\tR\x05email\x121\n" +
-	"\apurpose\x18\x02 \x01(\x0e2\x17.yodauth.v1.LinkPurposeR\apurpose\x12#\n" +
-	"\rcontinue_path\x18\x03 \x01(\tR\fcontinuePath\"\x18\n" +
-	"\x16StartEmailLinkResponse\",\n" +
-	"\x16RedeemEmailLinkRequest\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\tR\x04code\"\xff\x01\n" +
-	"\x17RedeemEmailLinkResponse\x121\n" +
+	"expires_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12\x1d\n" +
+	"\n" +
+	"user_agent\x18\a \x01(\tR\tuserAgent\x12\x18\n" +
+	"\acurrent\x18\b \x01(\bR\acurrent\"\xe3\x01\n" +
+	"\n" +
+	"Redemption\x121\n" +
 	"\apurpose\x18\x01 \x01(\x0e2\x17.yodauth.v1.LinkPurposeR\apurpose\x12-\n" +
 	"\asubject\x18\x02 \x01(\v2\x13.yodauth.v1.SubjectR\asubject\x12\x18\n" +
-	"\acreated\x18\x03 \x01(\bR\acreated\x12#\n" +
-	"\rcontinue_path\x18\x04 \x01(\tR\fcontinuePath\x12-\n" +
+	"\acreated\x18\x03 \x01(\bR\acreated\x12\x14\n" +
+	"\x05route\x18\x04 \x01(\tR\x05route\x12-\n" +
 	"\asession\x18\x05 \x01(\v2\x13.yodauth.v1.SessionR\asession\x12\x14\n" +
-	"\x05token\x18\x06 \x01(\tR\x05token\"\x13\n" +
+	"\x05token\x18\x06 \x01(\tR\x05token\"C\n" +
+	"\x15StartEmailLinkRequest\x12\x14\n" +
+	"\x05email\x18\x01 \x01(\tR\x05email\x12\x14\n" +
+	"\x05route\x18\x02 \x01(\tR\x05route\"1\n" +
+	"\x16StartEmailLinkResponse\x12\x17\n" +
+	"\aflow_id\x18\x01 \x01(\tR\x06flowId\".\n" +
+	"\x18DescribeEmailLinkRequest\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\"\x87\x01\n" +
+	"\x19DescribeEmailLinkResponse\x121\n" +
+	"\apurpose\x18\x01 \x01(\x0e2\x17.yodauth.v1.LinkPurposeR\apurpose\x12!\n" +
+	"\femail_masked\x18\x02 \x01(\tR\vemailMasked\x12\x14\n" +
+	"\x05route\x18\x03 \x01(\tR\x05route\",\n" +
+	"\x16RedeemEmailLinkRequest\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\"Q\n" +
+	"\x17RedeemEmailLinkResponse\x126\n" +
+	"\n" +
+	"redemption\x18\x01 \x01(\v2\x16.yodauth.v1.RedemptionR\n" +
+	"redemption\"P\n" +
+	"\x16RedeemShortCodeRequest\x12\x17\n" +
+	"\aflow_id\x18\x01 \x01(\tR\x06flowId\x12\x1d\n" +
+	"\n" +
+	"short_code\x18\x02 \x01(\tR\tshortCode\"Q\n" +
+	"\x17RedeemShortCodeResponse\x126\n" +
+	"\n" +
+	"redemption\x18\x01 \x01(\v2\x16.yodauth.v1.RedemptionR\n" +
+	"redemption\"L\n" +
+	"\x17StartEmailChangeRequest\x12\x1b\n" +
+	"\tnew_email\x18\x01 \x01(\tR\bnewEmail\x12\x14\n" +
+	"\x05route\x18\x02 \x01(\tR\x05route\"3\n" +
+	"\x18StartEmailChangeResponse\x12\x17\n" +
+	"\aflow_id\x18\x01 \x01(\tR\x06flowId\"?\n" +
+	"\x1aExchangeLegacyTokenRequest\x12!\n" +
+	"\flegacy_token\x18\x01 \x01(\tR\vlegacyToken\"\x91\x01\n" +
+	"\x1bExchangeLegacyTokenResponse\x12-\n" +
+	"\asubject\x18\x01 \x01(\v2\x13.yodauth.v1.SubjectR\asubject\x12-\n" +
+	"\asession\x18\x02 \x01(\v2\x13.yodauth.v1.SessionR\asession\x12\x14\n" +
+	"\x05token\x18\x03 \x01(\tR\x05token\"\x13\n" +
 	"\x11GetSessionRequest\"r\n" +
 	"\x12GetSessionResponse\x12-\n" +
 	"\asubject\x18\x01 \x01(\v2\x13.yodauth.v1.SubjectR\asubject\x12-\n" +
@@ -965,16 +1522,15 @@ const file_yodauth_v1_auth_proto_rawDesc = "" +
 	"\x14RevokeSessionRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\"\x17\n" +
-	"\x15RevokeSessionResponse\"0\n" +
-	"\x0eSignOutRequest\x12\x1e\n" +
-	"\n" +
-	"everywhere\x18\x01 \x01(\bR\n" +
-	"everywhere\"\x11\n" +
-	"\x0fSignOutResponse\"\x97\x03\n" +
+	"\x15RevokeSessionResponse\"\x10\n" +
+	"\x0eSignOutRequest\"\x11\n" +
+	"\x0fSignOutResponse\"\x1a\n" +
+	"\x18SignOutEverywhereRequest\"\x1b\n" +
+	"\x19SignOutEverywhereResponse\"\xe7\x03\n" +
 	"\aFailure\x122\n" +
 	"\x06reason\x18\x01 \x01(\x0e2\x1a.yodauth.v1.Failure.ReasonR\x06reason\x12:\n" +
 	"\vretry_after\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\n" +
-	"retryAfter\"\x9b\x02\n" +
+	"retryAfter\"\xeb\x02\n" +
 	"\x06Reason\x12\x16\n" +
 	"\x12REASON_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16REASON_UNAUTHENTICATED\x10\x01\x12 \n" +
@@ -987,21 +1543,28 @@ const file_yodauth_v1_auth_proto_rawDesc = "" +
 	"\x17REASON_INVALID_ARGUMENT\x10\b\x12\x11\n" +
 	"\rREASON_EXISTS\x10\t\x12\x14\n" +
 	"\x10REASON_NOT_FOUND\x10\n" +
-	"*\x9c\x01\n" +
+	"\x12\x18\n" +
+	"\x14REASON_STALE_SIGN_IN\x10\v\x12\x1c\n" +
+	"\x18REASON_ASSISTANT_REFUSED\x10\f\x12\x16\n" +
+	"\x12REASON_UNAVAILABLE\x10\r*\x85\x01\n" +
 	"\vLinkPurpose\x12\x1c\n" +
 	"\x18LINK_PURPOSE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14LINK_PURPOSE_SIGN_IN\x10\x01\x12\x1d\n" +
-	"\x19LINK_PURPOSE_VERIFY_EMAIL\x10\x02\x12\x1d\n" +
-	"\x19LINK_PURPOSE_CHANGE_EMAIL\x10\x03\x12\x17\n" +
-	"\x13LINK_PURPOSE_INVITE\x10\x042\x86\x04\n" +
+	"\x19LINK_PURPOSE_CHANGE_EMAIL\x10\x02\x12\x1f\n" +
+	"\x1bLINK_PURPOSE_RESET_PASSWORD\x10\x032\xe3\a\n" +
 	"\vAuthService\x12W\n" +
-	"\x0eStartEmailLink\x12!.yodauth.v1.StartEmailLinkRequest\x1a\".yodauth.v1.StartEmailLinkResponse\x12Z\n" +
-	"\x0fRedeemEmailLink\x12\".yodauth.v1.RedeemEmailLinkRequest\x1a#.yodauth.v1.RedeemEmailLinkResponse\x12P\n" +
+	"\x0eStartEmailLink\x12!.yodauth.v1.StartEmailLinkRequest\x1a\".yodauth.v1.StartEmailLinkResponse\x12`\n" +
+	"\x11DescribeEmailLink\x12$.yodauth.v1.DescribeEmailLinkRequest\x1a%.yodauth.v1.DescribeEmailLinkResponse\x12Z\n" +
+	"\x0fRedeemEmailLink\x12\".yodauth.v1.RedeemEmailLinkRequest\x1a#.yodauth.v1.RedeemEmailLinkResponse\x12Z\n" +
+	"\x0fRedeemShortCode\x12\".yodauth.v1.RedeemShortCodeRequest\x1a#.yodauth.v1.RedeemShortCodeResponse\x12]\n" +
+	"\x10StartEmailChange\x12#.yodauth.v1.StartEmailChangeRequest\x1a$.yodauth.v1.StartEmailChangeResponse\x12f\n" +
+	"\x13ExchangeLegacyToken\x12&.yodauth.v1.ExchangeLegacyTokenRequest\x1a'.yodauth.v1.ExchangeLegacyTokenResponse\x12K\n" +
 	"\n" +
-	"GetSession\x12\x1d.yodauth.v1.GetSessionRequest\x1a\x1e.yodauth.v1.GetSessionResponse\"\x03\x90\x02\x01\x12V\n" +
-	"\fListSessions\x12\x1f.yodauth.v1.ListSessionsRequest\x1a .yodauth.v1.ListSessionsResponse\"\x03\x90\x02\x01\x12T\n" +
+	"GetSession\x12\x1d.yodauth.v1.GetSessionRequest\x1a\x1e.yodauth.v1.GetSessionResponse\x12Q\n" +
+	"\fListSessions\x12\x1f.yodauth.v1.ListSessionsRequest\x1a .yodauth.v1.ListSessionsResponse\x12T\n" +
 	"\rRevokeSession\x12 .yodauth.v1.RevokeSessionRequest\x1a!.yodauth.v1.RevokeSessionResponse\x12B\n" +
-	"\aSignOut\x12\x1a.yodauth.v1.SignOutRequest\x1a\x1b.yodauth.v1.SignOutResponseB8Z6github.com/YodSoft/yod-auth/proto/yodauth/v1;yodauthv1b\x06proto3"
+	"\aSignOut\x12\x1a.yodauth.v1.SignOutRequest\x1a\x1b.yodauth.v1.SignOutResponse\x12`\n" +
+	"\x11SignOutEverywhere\x12$.yodauth.v1.SignOutEverywhereRequest\x1a%.yodauth.v1.SignOutEverywhereResponseB8Z6github.com/YodSoft/yod-auth/proto/yodauth/v1;yodauthv1b\x06proto3"
 
 var (
 	file_yodauth_v1_auth_proto_rawDescOnce sync.Once
@@ -1016,58 +1579,84 @@ func file_yodauth_v1_auth_proto_rawDescGZIP() []byte {
 }
 
 var file_yodauth_v1_auth_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_yodauth_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_yodauth_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_yodauth_v1_auth_proto_goTypes = []any{
-	(LinkPurpose)(0),                // 0: yodauth.v1.LinkPurpose
-	(Failure_Reason)(0),             // 1: yodauth.v1.Failure.Reason
-	(*Subject)(nil),                 // 2: yodauth.v1.Subject
-	(*Session)(nil),                 // 3: yodauth.v1.Session
-	(*StartEmailLinkRequest)(nil),   // 4: yodauth.v1.StartEmailLinkRequest
-	(*StartEmailLinkResponse)(nil),  // 5: yodauth.v1.StartEmailLinkResponse
-	(*RedeemEmailLinkRequest)(nil),  // 6: yodauth.v1.RedeemEmailLinkRequest
-	(*RedeemEmailLinkResponse)(nil), // 7: yodauth.v1.RedeemEmailLinkResponse
-	(*GetSessionRequest)(nil),       // 8: yodauth.v1.GetSessionRequest
-	(*GetSessionResponse)(nil),      // 9: yodauth.v1.GetSessionResponse
-	(*ListSessionsRequest)(nil),     // 10: yodauth.v1.ListSessionsRequest
-	(*ListSessionsResponse)(nil),    // 11: yodauth.v1.ListSessionsResponse
-	(*RevokeSessionRequest)(nil),    // 12: yodauth.v1.RevokeSessionRequest
-	(*RevokeSessionResponse)(nil),   // 13: yodauth.v1.RevokeSessionResponse
-	(*SignOutRequest)(nil),          // 14: yodauth.v1.SignOutRequest
-	(*SignOutResponse)(nil),         // 15: yodauth.v1.SignOutResponse
-	(*Failure)(nil),                 // 16: yodauth.v1.Failure
-	(*timestamppb.Timestamp)(nil),   // 17: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),     // 18: google.protobuf.Duration
+	(LinkPurpose)(0),                    // 0: yodauth.v1.LinkPurpose
+	(Failure_Reason)(0),                 // 1: yodauth.v1.Failure.Reason
+	(*Subject)(nil),                     // 2: yodauth.v1.Subject
+	(*Session)(nil),                     // 3: yodauth.v1.Session
+	(*Redemption)(nil),                  // 4: yodauth.v1.Redemption
+	(*StartEmailLinkRequest)(nil),       // 5: yodauth.v1.StartEmailLinkRequest
+	(*StartEmailLinkResponse)(nil),      // 6: yodauth.v1.StartEmailLinkResponse
+	(*DescribeEmailLinkRequest)(nil),    // 7: yodauth.v1.DescribeEmailLinkRequest
+	(*DescribeEmailLinkResponse)(nil),   // 8: yodauth.v1.DescribeEmailLinkResponse
+	(*RedeemEmailLinkRequest)(nil),      // 9: yodauth.v1.RedeemEmailLinkRequest
+	(*RedeemEmailLinkResponse)(nil),     // 10: yodauth.v1.RedeemEmailLinkResponse
+	(*RedeemShortCodeRequest)(nil),      // 11: yodauth.v1.RedeemShortCodeRequest
+	(*RedeemShortCodeResponse)(nil),     // 12: yodauth.v1.RedeemShortCodeResponse
+	(*StartEmailChangeRequest)(nil),     // 13: yodauth.v1.StartEmailChangeRequest
+	(*StartEmailChangeResponse)(nil),    // 14: yodauth.v1.StartEmailChangeResponse
+	(*ExchangeLegacyTokenRequest)(nil),  // 15: yodauth.v1.ExchangeLegacyTokenRequest
+	(*ExchangeLegacyTokenResponse)(nil), // 16: yodauth.v1.ExchangeLegacyTokenResponse
+	(*GetSessionRequest)(nil),           // 17: yodauth.v1.GetSessionRequest
+	(*GetSessionResponse)(nil),          // 18: yodauth.v1.GetSessionResponse
+	(*ListSessionsRequest)(nil),         // 19: yodauth.v1.ListSessionsRequest
+	(*ListSessionsResponse)(nil),        // 20: yodauth.v1.ListSessionsResponse
+	(*RevokeSessionRequest)(nil),        // 21: yodauth.v1.RevokeSessionRequest
+	(*RevokeSessionResponse)(nil),       // 22: yodauth.v1.RevokeSessionResponse
+	(*SignOutRequest)(nil),              // 23: yodauth.v1.SignOutRequest
+	(*SignOutResponse)(nil),             // 24: yodauth.v1.SignOutResponse
+	(*SignOutEverywhereRequest)(nil),    // 25: yodauth.v1.SignOutEverywhereRequest
+	(*SignOutEverywhereResponse)(nil),   // 26: yodauth.v1.SignOutEverywhereResponse
+	(*Failure)(nil),                     // 27: yodauth.v1.Failure
+	(*timestamppb.Timestamp)(nil),       // 28: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),         // 29: google.protobuf.Duration
 }
 var file_yodauth_v1_auth_proto_depIdxs = []int32{
-	17, // 0: yodauth.v1.Session.created_at:type_name -> google.protobuf.Timestamp
-	17, // 1: yodauth.v1.Session.authenticated_at:type_name -> google.protobuf.Timestamp
-	17, // 2: yodauth.v1.Session.last_seen_at:type_name -> google.protobuf.Timestamp
-	0,  // 3: yodauth.v1.StartEmailLinkRequest.purpose:type_name -> yodauth.v1.LinkPurpose
-	0,  // 4: yodauth.v1.RedeemEmailLinkResponse.purpose:type_name -> yodauth.v1.LinkPurpose
-	2,  // 5: yodauth.v1.RedeemEmailLinkResponse.subject:type_name -> yodauth.v1.Subject
-	3,  // 6: yodauth.v1.RedeemEmailLinkResponse.session:type_name -> yodauth.v1.Session
-	2,  // 7: yodauth.v1.GetSessionResponse.subject:type_name -> yodauth.v1.Subject
-	3,  // 8: yodauth.v1.GetSessionResponse.session:type_name -> yodauth.v1.Session
-	3,  // 9: yodauth.v1.ListSessionsResponse.sessions:type_name -> yodauth.v1.Session
-	1,  // 10: yodauth.v1.Failure.reason:type_name -> yodauth.v1.Failure.Reason
-	18, // 11: yodauth.v1.Failure.retry_after:type_name -> google.protobuf.Duration
-	4,  // 12: yodauth.v1.AuthService.StartEmailLink:input_type -> yodauth.v1.StartEmailLinkRequest
-	6,  // 13: yodauth.v1.AuthService.RedeemEmailLink:input_type -> yodauth.v1.RedeemEmailLinkRequest
-	8,  // 14: yodauth.v1.AuthService.GetSession:input_type -> yodauth.v1.GetSessionRequest
-	10, // 15: yodauth.v1.AuthService.ListSessions:input_type -> yodauth.v1.ListSessionsRequest
-	12, // 16: yodauth.v1.AuthService.RevokeSession:input_type -> yodauth.v1.RevokeSessionRequest
-	14, // 17: yodauth.v1.AuthService.SignOut:input_type -> yodauth.v1.SignOutRequest
-	5,  // 18: yodauth.v1.AuthService.StartEmailLink:output_type -> yodauth.v1.StartEmailLinkResponse
-	7,  // 19: yodauth.v1.AuthService.RedeemEmailLink:output_type -> yodauth.v1.RedeemEmailLinkResponse
-	9,  // 20: yodauth.v1.AuthService.GetSession:output_type -> yodauth.v1.GetSessionResponse
-	11, // 21: yodauth.v1.AuthService.ListSessions:output_type -> yodauth.v1.ListSessionsResponse
-	13, // 22: yodauth.v1.AuthService.RevokeSession:output_type -> yodauth.v1.RevokeSessionResponse
-	15, // 23: yodauth.v1.AuthService.SignOut:output_type -> yodauth.v1.SignOutResponse
-	18, // [18:24] is the sub-list for method output_type
-	12, // [12:18] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	28, // 0: yodauth.v1.Session.created_at:type_name -> google.protobuf.Timestamp
+	28, // 1: yodauth.v1.Session.authenticated_at:type_name -> google.protobuf.Timestamp
+	28, // 2: yodauth.v1.Session.last_seen_at:type_name -> google.protobuf.Timestamp
+	28, // 3: yodauth.v1.Session.expires_at:type_name -> google.protobuf.Timestamp
+	0,  // 4: yodauth.v1.Redemption.purpose:type_name -> yodauth.v1.LinkPurpose
+	2,  // 5: yodauth.v1.Redemption.subject:type_name -> yodauth.v1.Subject
+	3,  // 6: yodauth.v1.Redemption.session:type_name -> yodauth.v1.Session
+	0,  // 7: yodauth.v1.DescribeEmailLinkResponse.purpose:type_name -> yodauth.v1.LinkPurpose
+	4,  // 8: yodauth.v1.RedeemEmailLinkResponse.redemption:type_name -> yodauth.v1.Redemption
+	4,  // 9: yodauth.v1.RedeemShortCodeResponse.redemption:type_name -> yodauth.v1.Redemption
+	2,  // 10: yodauth.v1.ExchangeLegacyTokenResponse.subject:type_name -> yodauth.v1.Subject
+	3,  // 11: yodauth.v1.ExchangeLegacyTokenResponse.session:type_name -> yodauth.v1.Session
+	2,  // 12: yodauth.v1.GetSessionResponse.subject:type_name -> yodauth.v1.Subject
+	3,  // 13: yodauth.v1.GetSessionResponse.session:type_name -> yodauth.v1.Session
+	3,  // 14: yodauth.v1.ListSessionsResponse.sessions:type_name -> yodauth.v1.Session
+	1,  // 15: yodauth.v1.Failure.reason:type_name -> yodauth.v1.Failure.Reason
+	29, // 16: yodauth.v1.Failure.retry_after:type_name -> google.protobuf.Duration
+	5,  // 17: yodauth.v1.AuthService.StartEmailLink:input_type -> yodauth.v1.StartEmailLinkRequest
+	7,  // 18: yodauth.v1.AuthService.DescribeEmailLink:input_type -> yodauth.v1.DescribeEmailLinkRequest
+	9,  // 19: yodauth.v1.AuthService.RedeemEmailLink:input_type -> yodauth.v1.RedeemEmailLinkRequest
+	11, // 20: yodauth.v1.AuthService.RedeemShortCode:input_type -> yodauth.v1.RedeemShortCodeRequest
+	13, // 21: yodauth.v1.AuthService.StartEmailChange:input_type -> yodauth.v1.StartEmailChangeRequest
+	15, // 22: yodauth.v1.AuthService.ExchangeLegacyToken:input_type -> yodauth.v1.ExchangeLegacyTokenRequest
+	17, // 23: yodauth.v1.AuthService.GetSession:input_type -> yodauth.v1.GetSessionRequest
+	19, // 24: yodauth.v1.AuthService.ListSessions:input_type -> yodauth.v1.ListSessionsRequest
+	21, // 25: yodauth.v1.AuthService.RevokeSession:input_type -> yodauth.v1.RevokeSessionRequest
+	23, // 26: yodauth.v1.AuthService.SignOut:input_type -> yodauth.v1.SignOutRequest
+	25, // 27: yodauth.v1.AuthService.SignOutEverywhere:input_type -> yodauth.v1.SignOutEverywhereRequest
+	6,  // 28: yodauth.v1.AuthService.StartEmailLink:output_type -> yodauth.v1.StartEmailLinkResponse
+	8,  // 29: yodauth.v1.AuthService.DescribeEmailLink:output_type -> yodauth.v1.DescribeEmailLinkResponse
+	10, // 30: yodauth.v1.AuthService.RedeemEmailLink:output_type -> yodauth.v1.RedeemEmailLinkResponse
+	12, // 31: yodauth.v1.AuthService.RedeemShortCode:output_type -> yodauth.v1.RedeemShortCodeResponse
+	14, // 32: yodauth.v1.AuthService.StartEmailChange:output_type -> yodauth.v1.StartEmailChangeResponse
+	16, // 33: yodauth.v1.AuthService.ExchangeLegacyToken:output_type -> yodauth.v1.ExchangeLegacyTokenResponse
+	18, // 34: yodauth.v1.AuthService.GetSession:output_type -> yodauth.v1.GetSessionResponse
+	20, // 35: yodauth.v1.AuthService.ListSessions:output_type -> yodauth.v1.ListSessionsResponse
+	22, // 36: yodauth.v1.AuthService.RevokeSession:output_type -> yodauth.v1.RevokeSessionResponse
+	24, // 37: yodauth.v1.AuthService.SignOut:output_type -> yodauth.v1.SignOutResponse
+	26, // 38: yodauth.v1.AuthService.SignOutEverywhere:output_type -> yodauth.v1.SignOutEverywhereResponse
+	28, // [28:39] is the sub-list for method output_type
+	17, // [17:28] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_yodauth_v1_auth_proto_init() }
@@ -1081,7 +1670,7 @@ func file_yodauth_v1_auth_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_yodauth_v1_auth_proto_rawDesc), len(file_yodauth_v1_auth_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   15,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

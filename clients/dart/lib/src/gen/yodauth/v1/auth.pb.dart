@@ -111,6 +111,7 @@ class Session extends $pb.GeneratedMessage {
     $0.Timestamp? createdAt,
     $0.Timestamp? authenticatedAt,
     $0.Timestamp? lastSeenAt,
+    $0.Timestamp? expiresAt,
     $core.String? userAgent,
     $core.bool? current,
   }) {
@@ -120,6 +121,7 @@ class Session extends $pb.GeneratedMessage {
     if (createdAt != null) result.createdAt = createdAt;
     if (authenticatedAt != null) result.authenticatedAt = authenticatedAt;
     if (lastSeenAt != null) result.lastSeenAt = lastSeenAt;
+    if (expiresAt != null) result.expiresAt = expiresAt;
     if (userAgent != null) result.userAgent = userAgent;
     if (current != null) result.current = current;
     return result;
@@ -146,8 +148,10 @@ class Session extends $pb.GeneratedMessage {
         subBuilder: $0.Timestamp.$_createMessage)
     ..aOM<$0.Timestamp>(5, _omitFieldNames ? '' : 'lastSeenAt',
         subBuilder: $0.Timestamp.$_createMessage)
-    ..aOS(6, _omitFieldNames ? '' : 'userAgent')
-    ..aOB(7, _omitFieldNames ? '' : 'current')
+    ..aOM<$0.Timestamp>(6, _omitFieldNames ? '' : 'expiresAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..aOS(7, _omitFieldNames ? '' : 'userAgent')
+    ..aOB(8, _omitFieldNames ? '' : 'current')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -222,35 +226,172 @@ class Session extends $pb.GeneratedMessage {
   $0.Timestamp ensureLastSeenAt() => $_ensure(4);
 
   @$pb.TagNumber(6)
-  $core.String get userAgent => $_getSZ(5);
+  $0.Timestamp get expiresAt => $_getN(5);
   @$pb.TagNumber(6)
-  set userAgent($core.String value) => $_setString(5, value);
+  set expiresAt($0.Timestamp value) => $_setField(6, value);
   @$pb.TagNumber(6)
-  $core.bool hasUserAgent() => $_has(5);
+  $core.bool hasExpiresAt() => $_has(5);
   @$pb.TagNumber(6)
-  void clearUserAgent() => $_clearField(6);
+  void clearExpiresAt() => $_clearField(6);
+  @$pb.TagNumber(6)
+  $0.Timestamp ensureExpiresAt() => $_ensure(5);
+
+  @$pb.TagNumber(7)
+  $core.String get userAgent => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set userAgent($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasUserAgent() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearUserAgent() => $_clearField(7);
 
   /// True for the session that made the call.
-  @$pb.TagNumber(7)
-  $core.bool get current => $_getBF(6);
-  @$pb.TagNumber(7)
-  set current($core.bool value) => $_setBool(6, value);
-  @$pb.TagNumber(7)
-  $core.bool hasCurrent() => $_has(6);
-  @$pb.TagNumber(7)
-  void clearCurrent() => $_clearField(7);
+  @$pb.TagNumber(8)
+  $core.bool get current => $_getBF(7);
+  @$pb.TagNumber(8)
+  set current($core.bool value) => $_setBool(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasCurrent() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearCurrent() => $_clearField(8);
+}
+
+/// Redemption is the outcome of spending a link or a short code.
+class Redemption extends $pb.GeneratedMessage {
+  factory Redemption({
+    LinkPurpose? purpose,
+    Subject? subject,
+    $core.bool? created,
+    $core.String? route,
+    Session? session,
+    $core.String? token,
+  }) {
+    final result = Redemption._();
+    if (purpose != null) result.purpose = purpose;
+    if (subject != null) result.subject = subject;
+    if (created != null) result.created = created;
+    if (route != null) result.route = route;
+    if (session != null) result.session = session;
+    if (token != null) result.token = token;
+    return result;
+  }
+
+  Redemption._();
+
+  factory Redemption.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Redemption()..mergeFromBuffer(data, registry);
+  factory Redemption.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Redemption()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'Redemption',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: Redemption.$_createMessage)
+    ..aE<LinkPurpose>(1, _omitFieldNames ? '' : 'purpose',
+        enumValues: LinkPurpose.values)
+    ..aOM<Subject>(2, _omitFieldNames ? '' : 'subject',
+        subBuilder: Subject.$_createMessage)
+    ..aOB(3, _omitFieldNames ? '' : 'created')
+    ..aOS(4, _omitFieldNames ? '' : 'route')
+    ..aOM<Session>(5, _omitFieldNames ? '' : 'session',
+        subBuilder: Session.$_createMessage)
+    ..aOS(6, _omitFieldNames ? '' : 'token')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Redemption clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Redemption copyWith(void Function(Redemption) updates) =>
+      super.copyWith((message) => updates(message as Redemption)) as Redemption;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Redemption() / Redemption.new instead')
+  static Redemption create() => Redemption._();
+  static $pb.GeneratedMessage $_createMessage() => Redemption._();
+  @$core.override
+  Redemption createEmptyInstance() => Redemption._();
+  @$core.pragma('dart2js:noInline')
+  static Redemption getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<Redemption>(Redemption.$_createMessage);
+  static Redemption? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  LinkPurpose get purpose => $_getN(0);
+  @$pb.TagNumber(1)
+  set purpose(LinkPurpose value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPurpose() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPurpose() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  Subject get subject => $_getN(1);
+  @$pb.TagNumber(2)
+  set subject(Subject value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSubject() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSubject() => $_clearField(2);
+  @$pb.TagNumber(2)
+  Subject ensureSubject() => $_ensure(1);
+
+  /// The subject was created by this redemption.
+  @$pb.TagNumber(3)
+  $core.bool get created => $_getBF(2);
+  @$pb.TagNumber(3)
+  set created($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasCreated() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearCreated() => $_clearField(3);
+
+  /// The route name the app should show next, from the product's allow-list.
+  @$pb.TagNumber(4)
+  $core.String get route => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set route($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasRoute() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearRoute() => $_clearField(4);
+
+  /// Set when a session was started.
+  @$pb.TagNumber(5)
+  Session get session => $_getN(4);
+  @$pb.TagNumber(5)
+  set session(Session value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasSession() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearSession() => $_clearField(5);
+  @$pb.TagNumber(5)
+  Session ensureSession() => $_ensure(4);
+
+  /// The session token, for non-browser callers only. Browsers get a cookie instead and this is
+  /// empty, so the token never reaches JavaScript.
+  @$pb.TagNumber(6)
+  $core.String get token => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set token($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasToken() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearToken() => $_clearField(6);
 }
 
 class StartEmailLinkRequest extends $pb.GeneratedMessage {
   factory StartEmailLinkRequest({
     $core.String? email,
-    LinkPurpose? purpose,
-    $core.String? continuePath,
+    $core.String? route,
   }) {
     final result = StartEmailLinkRequest._();
     if (email != null) result.email = email;
-    if (purpose != null) result.purpose = purpose;
-    if (continuePath != null) result.continuePath = continuePath;
+    if (route != null) result.route = route;
     return result;
   }
 
@@ -268,9 +409,7 @@ class StartEmailLinkRequest extends $pb.GeneratedMessage {
       package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
       createEmptyInstance: StartEmailLinkRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'email')
-    ..aE<LinkPurpose>(2, _omitFieldNames ? '' : 'purpose',
-        enumValues: LinkPurpose.values)
-    ..aOS(3, _omitFieldNames ? '' : 'continuePath')
+    ..aOS(2, _omitFieldNames ? '' : 'route')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -306,28 +445,25 @@ class StartEmailLinkRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearEmail() => $_clearField(1);
 
+  /// A route name from the product's allow-list; empty for the default.
   @$pb.TagNumber(2)
-  LinkPurpose get purpose => $_getN(1);
+  $core.String get route => $_getSZ(1);
   @$pb.TagNumber(2)
-  set purpose(LinkPurpose value) => $_setField(2, value);
+  set route($core.String value) => $_setString(1, value);
   @$pb.TagNumber(2)
-  $core.bool hasPurpose() => $_has(1);
+  $core.bool hasRoute() => $_has(1);
   @$pb.TagNumber(2)
-  void clearPurpose() => $_clearField(2);
-
-  /// A path on the app to continue to after redemption, e.g. "/settings". Optional.
-  @$pb.TagNumber(3)
-  $core.String get continuePath => $_getSZ(2);
-  @$pb.TagNumber(3)
-  set continuePath($core.String value) => $_setString(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasContinuePath() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearContinuePath() => $_clearField(3);
+  void clearRoute() => $_clearField(2);
 }
 
 class StartEmailLinkResponse extends $pb.GeneratedMessage {
-  factory StartEmailLinkResponse() => StartEmailLinkResponse._();
+  factory StartEmailLinkResponse({
+    $core.String? flowId,
+  }) {
+    final result = StartEmailLinkResponse._();
+    if (flowId != null) result.flowId = flowId;
+    return result;
+  }
 
   StartEmailLinkResponse._();
 
@@ -342,6 +478,7 @@ class StartEmailLinkResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'StartEmailLinkResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
       createEmptyInstance: StartEmailLinkResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'flowId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -367,6 +504,163 @@ class StartEmailLinkResponse extends $pb.GeneratedMessage {
       $pb.GeneratedMessage.$_defaultFor<StartEmailLinkResponse>(
           StartEmailLinkResponse.$_createMessage);
   static StartEmailLinkResponse? _defaultInstance;
+
+  /// Identifies this request; RedeemShortCode needs it.
+  @$pb.TagNumber(1)
+  $core.String get flowId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set flowId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasFlowId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearFlowId() => $_clearField(1);
+}
+
+class DescribeEmailLinkRequest extends $pb.GeneratedMessage {
+  factory DescribeEmailLinkRequest({
+    $core.String? code,
+  }) {
+    final result = DescribeEmailLinkRequest._();
+    if (code != null) result.code = code;
+    return result;
+  }
+
+  DescribeEmailLinkRequest._();
+
+  factory DescribeEmailLinkRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DescribeEmailLinkRequest()..mergeFromBuffer(data, registry);
+  factory DescribeEmailLinkRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DescribeEmailLinkRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DescribeEmailLinkRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: DescribeEmailLinkRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'code')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DescribeEmailLinkRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DescribeEmailLinkRequest copyWith(
+          void Function(DescribeEmailLinkRequest) updates) =>
+      super.copyWith((message) => updates(message as DescribeEmailLinkRequest))
+          as DescribeEmailLinkRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DescribeEmailLinkRequest() / DescribeEmailLinkRequest.new instead')
+  static DescribeEmailLinkRequest create() => DescribeEmailLinkRequest._();
+  static $pb.GeneratedMessage $_createMessage() => DescribeEmailLinkRequest._();
+  @$core.override
+  DescribeEmailLinkRequest createEmptyInstance() =>
+      DescribeEmailLinkRequest._();
+  @$core.pragma('dart2js:noInline')
+  static DescribeEmailLinkRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DescribeEmailLinkRequest>(
+          DescribeEmailLinkRequest.$_createMessage);
+  static DescribeEmailLinkRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get code => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set code($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCode() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCode() => $_clearField(1);
+}
+
+class DescribeEmailLinkResponse extends $pb.GeneratedMessage {
+  factory DescribeEmailLinkResponse({
+    LinkPurpose? purpose,
+    $core.String? emailMasked,
+    $core.String? route,
+  }) {
+    final result = DescribeEmailLinkResponse._();
+    if (purpose != null) result.purpose = purpose;
+    if (emailMasked != null) result.emailMasked = emailMasked;
+    if (route != null) result.route = route;
+    return result;
+  }
+
+  DescribeEmailLinkResponse._();
+
+  factory DescribeEmailLinkResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DescribeEmailLinkResponse()..mergeFromBuffer(data, registry);
+  factory DescribeEmailLinkResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DescribeEmailLinkResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DescribeEmailLinkResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: DescribeEmailLinkResponse.$_createMessage)
+    ..aE<LinkPurpose>(1, _omitFieldNames ? '' : 'purpose',
+        enumValues: LinkPurpose.values)
+    ..aOS(2, _omitFieldNames ? '' : 'emailMasked')
+    ..aOS(3, _omitFieldNames ? '' : 'route')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DescribeEmailLinkResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DescribeEmailLinkResponse copyWith(
+          void Function(DescribeEmailLinkResponse) updates) =>
+      super.copyWith((message) => updates(message as DescribeEmailLinkResponse))
+          as DescribeEmailLinkResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DescribeEmailLinkResponse() / DescribeEmailLinkResponse.new instead')
+  static DescribeEmailLinkResponse create() => DescribeEmailLinkResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      DescribeEmailLinkResponse._();
+  @$core.override
+  DescribeEmailLinkResponse createEmptyInstance() =>
+      DescribeEmailLinkResponse._();
+  @$core.pragma('dart2js:noInline')
+  static DescribeEmailLinkResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DescribeEmailLinkResponse>(
+          DescribeEmailLinkResponse.$_createMessage);
+  static DescribeEmailLinkResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  LinkPurpose get purpose => $_getN(0);
+  @$pb.TagNumber(1)
+  set purpose(LinkPurpose value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPurpose() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPurpose() => $_clearField(1);
+
+  /// e.g. "a**@example.com".
+  @$pb.TagNumber(2)
+  $core.String get emailMasked => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set emailMasked($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasEmailMasked() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearEmailMasked() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get route => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set route($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRoute() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRoute() => $_clearField(3);
 }
 
 class RedeemEmailLinkRequest extends $pb.GeneratedMessage {
@@ -418,7 +712,6 @@ class RedeemEmailLinkRequest extends $pb.GeneratedMessage {
           RedeemEmailLinkRequest.$_createMessage);
   static RedeemEmailLinkRequest? _defaultInstance;
 
-  /// The code from the link's fragment.
   @$pb.TagNumber(1)
   $core.String get code => $_getSZ(0);
   @$pb.TagNumber(1)
@@ -431,20 +724,10 @@ class RedeemEmailLinkRequest extends $pb.GeneratedMessage {
 
 class RedeemEmailLinkResponse extends $pb.GeneratedMessage {
   factory RedeemEmailLinkResponse({
-    LinkPurpose? purpose,
-    Subject? subject,
-    $core.bool? created,
-    $core.String? continuePath,
-    Session? session,
-    $core.String? token,
+    Redemption? redemption,
   }) {
     final result = RedeemEmailLinkResponse._();
-    if (purpose != null) result.purpose = purpose;
-    if (subject != null) result.subject = subject;
-    if (created != null) result.created = created;
-    if (continuePath != null) result.continuePath = continuePath;
-    if (session != null) result.session = session;
-    if (token != null) result.token = token;
+    if (redemption != null) result.redemption = redemption;
     return result;
   }
 
@@ -461,15 +744,8 @@ class RedeemEmailLinkResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'RedeemEmailLinkResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
       createEmptyInstance: RedeemEmailLinkResponse.$_createMessage)
-    ..aE<LinkPurpose>(1, _omitFieldNames ? '' : 'purpose',
-        enumValues: LinkPurpose.values)
-    ..aOM<Subject>(2, _omitFieldNames ? '' : 'subject',
-        subBuilder: Subject.$_createMessage)
-    ..aOB(3, _omitFieldNames ? '' : 'created')
-    ..aOS(4, _omitFieldNames ? '' : 'continuePath')
-    ..aOM<Session>(5, _omitFieldNames ? '' : 'session',
-        subBuilder: Session.$_createMessage)
-    ..aOS(6, _omitFieldNames ? '' : 'token')
+    ..aOM<Redemption>(1, _omitFieldNames ? '' : 'redemption',
+        subBuilder: Redemption.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -497,66 +773,435 @@ class RedeemEmailLinkResponse extends $pb.GeneratedMessage {
   static RedeemEmailLinkResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  LinkPurpose get purpose => $_getN(0);
+  Redemption get redemption => $_getN(0);
   @$pb.TagNumber(1)
-  set purpose(LinkPurpose value) => $_setField(1, value);
+  set redemption(Redemption value) => $_setField(1, value);
   @$pb.TagNumber(1)
-  $core.bool hasPurpose() => $_has(0);
+  $core.bool hasRedemption() => $_has(0);
   @$pb.TagNumber(1)
-  void clearPurpose() => $_clearField(1);
+  void clearRedemption() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Redemption ensureRedemption() => $_ensure(0);
+}
+
+class RedeemShortCodeRequest extends $pb.GeneratedMessage {
+  factory RedeemShortCodeRequest({
+    $core.String? flowId,
+    $core.String? shortCode,
+  }) {
+    final result = RedeemShortCodeRequest._();
+    if (flowId != null) result.flowId = flowId;
+    if (shortCode != null) result.shortCode = shortCode;
+    return result;
+  }
+
+  RedeemShortCodeRequest._();
+
+  factory RedeemShortCodeRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RedeemShortCodeRequest()..mergeFromBuffer(data, registry);
+  factory RedeemShortCodeRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RedeemShortCodeRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RedeemShortCodeRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: RedeemShortCodeRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'flowId')
+    ..aOS(2, _omitFieldNames ? '' : 'shortCode')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RedeemShortCodeRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RedeemShortCodeRequest copyWith(
+          void Function(RedeemShortCodeRequest) updates) =>
+      super.copyWith((message) => updates(message as RedeemShortCodeRequest))
+          as RedeemShortCodeRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RedeemShortCodeRequest() / RedeemShortCodeRequest.new instead')
+  static RedeemShortCodeRequest create() => RedeemShortCodeRequest._();
+  static $pb.GeneratedMessage $_createMessage() => RedeemShortCodeRequest._();
+  @$core.override
+  RedeemShortCodeRequest createEmptyInstance() => RedeemShortCodeRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RedeemShortCodeRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RedeemShortCodeRequest>(
+          RedeemShortCodeRequest.$_createMessage);
+  static RedeemShortCodeRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get flowId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set flowId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasFlowId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearFlowId() => $_clearField(1);
 
   @$pb.TagNumber(2)
-  Subject get subject => $_getN(1);
+  $core.String get shortCode => $_getSZ(1);
   @$pb.TagNumber(2)
-  set subject(Subject value) => $_setField(2, value);
+  set shortCode($core.String value) => $_setString(1, value);
   @$pb.TagNumber(2)
-  $core.bool hasSubject() => $_has(1);
+  $core.bool hasShortCode() => $_has(1);
   @$pb.TagNumber(2)
-  void clearSubject() => $_clearField(2);
-  @$pb.TagNumber(2)
-  Subject ensureSubject() => $_ensure(1);
+  void clearShortCode() => $_clearField(2);
+}
 
-  /// The subject was created by this redemption.
+class RedeemShortCodeResponse extends $pb.GeneratedMessage {
+  factory RedeemShortCodeResponse({
+    Redemption? redemption,
+  }) {
+    final result = RedeemShortCodeResponse._();
+    if (redemption != null) result.redemption = redemption;
+    return result;
+  }
+
+  RedeemShortCodeResponse._();
+
+  factory RedeemShortCodeResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RedeemShortCodeResponse()..mergeFromBuffer(data, registry);
+  factory RedeemShortCodeResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RedeemShortCodeResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RedeemShortCodeResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: RedeemShortCodeResponse.$_createMessage)
+    ..aOM<Redemption>(1, _omitFieldNames ? '' : 'redemption',
+        subBuilder: Redemption.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RedeemShortCodeResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RedeemShortCodeResponse copyWith(
+          void Function(RedeemShortCodeResponse) updates) =>
+      super.copyWith((message) => updates(message as RedeemShortCodeResponse))
+          as RedeemShortCodeResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RedeemShortCodeResponse() / RedeemShortCodeResponse.new instead')
+  static RedeemShortCodeResponse create() => RedeemShortCodeResponse._();
+  static $pb.GeneratedMessage $_createMessage() => RedeemShortCodeResponse._();
+  @$core.override
+  RedeemShortCodeResponse createEmptyInstance() => RedeemShortCodeResponse._();
+  @$core.pragma('dart2js:noInline')
+  static RedeemShortCodeResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RedeemShortCodeResponse>(
+          RedeemShortCodeResponse.$_createMessage);
+  static RedeemShortCodeResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Redemption get redemption => $_getN(0);
+  @$pb.TagNumber(1)
+  set redemption(Redemption value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRedemption() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRedemption() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Redemption ensureRedemption() => $_ensure(0);
+}
+
+class StartEmailChangeRequest extends $pb.GeneratedMessage {
+  factory StartEmailChangeRequest({
+    $core.String? newEmail,
+    $core.String? route,
+  }) {
+    final result = StartEmailChangeRequest._();
+    if (newEmail != null) result.newEmail = newEmail;
+    if (route != null) result.route = route;
+    return result;
+  }
+
+  StartEmailChangeRequest._();
+
+  factory StartEmailChangeRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StartEmailChangeRequest()..mergeFromBuffer(data, registry);
+  factory StartEmailChangeRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StartEmailChangeRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'StartEmailChangeRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: StartEmailChangeRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'newEmail')
+    ..aOS(2, _omitFieldNames ? '' : 'route')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StartEmailChangeRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StartEmailChangeRequest copyWith(
+          void Function(StartEmailChangeRequest) updates) =>
+      super.copyWith((message) => updates(message as StartEmailChangeRequest))
+          as StartEmailChangeRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use StartEmailChangeRequest() / StartEmailChangeRequest.new instead')
+  static StartEmailChangeRequest create() => StartEmailChangeRequest._();
+  static $pb.GeneratedMessage $_createMessage() => StartEmailChangeRequest._();
+  @$core.override
+  StartEmailChangeRequest createEmptyInstance() => StartEmailChangeRequest._();
+  @$core.pragma('dart2js:noInline')
+  static StartEmailChangeRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<StartEmailChangeRequest>(
+          StartEmailChangeRequest.$_createMessage);
+  static StartEmailChangeRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get newEmail => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set newEmail($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNewEmail() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNewEmail() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get route => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set route($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRoute() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRoute() => $_clearField(2);
+}
+
+class StartEmailChangeResponse extends $pb.GeneratedMessage {
+  factory StartEmailChangeResponse({
+    $core.String? flowId,
+  }) {
+    final result = StartEmailChangeResponse._();
+    if (flowId != null) result.flowId = flowId;
+    return result;
+  }
+
+  StartEmailChangeResponse._();
+
+  factory StartEmailChangeResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StartEmailChangeResponse()..mergeFromBuffer(data, registry);
+  factory StartEmailChangeResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StartEmailChangeResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'StartEmailChangeResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: StartEmailChangeResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'flowId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StartEmailChangeResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StartEmailChangeResponse copyWith(
+          void Function(StartEmailChangeResponse) updates) =>
+      super.copyWith((message) => updates(message as StartEmailChangeResponse))
+          as StartEmailChangeResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use StartEmailChangeResponse() / StartEmailChangeResponse.new instead')
+  static StartEmailChangeResponse create() => StartEmailChangeResponse._();
+  static $pb.GeneratedMessage $_createMessage() => StartEmailChangeResponse._();
+  @$core.override
+  StartEmailChangeResponse createEmptyInstance() =>
+      StartEmailChangeResponse._();
+  @$core.pragma('dart2js:noInline')
+  static StartEmailChangeResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<StartEmailChangeResponse>(
+          StartEmailChangeResponse.$_createMessage);
+  static StartEmailChangeResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get flowId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set flowId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasFlowId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearFlowId() => $_clearField(1);
+}
+
+class ExchangeLegacyTokenRequest extends $pb.GeneratedMessage {
+  factory ExchangeLegacyTokenRequest({
+    $core.String? legacyToken,
+  }) {
+    final result = ExchangeLegacyTokenRequest._();
+    if (legacyToken != null) result.legacyToken = legacyToken;
+    return result;
+  }
+
+  ExchangeLegacyTokenRequest._();
+
+  factory ExchangeLegacyTokenRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExchangeLegacyTokenRequest()..mergeFromBuffer(data, registry);
+  factory ExchangeLegacyTokenRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExchangeLegacyTokenRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ExchangeLegacyTokenRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: ExchangeLegacyTokenRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'legacyToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExchangeLegacyTokenRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExchangeLegacyTokenRequest copyWith(
+          void Function(ExchangeLegacyTokenRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as ExchangeLegacyTokenRequest))
+          as ExchangeLegacyTokenRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ExchangeLegacyTokenRequest() / ExchangeLegacyTokenRequest.new instead')
+  static ExchangeLegacyTokenRequest create() => ExchangeLegacyTokenRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ExchangeLegacyTokenRequest._();
+  @$core.override
+  ExchangeLegacyTokenRequest createEmptyInstance() =>
+      ExchangeLegacyTokenRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ExchangeLegacyTokenRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ExchangeLegacyTokenRequest>(
+          ExchangeLegacyTokenRequest.$_createMessage);
+  static ExchangeLegacyTokenRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get legacyToken => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set legacyToken($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasLegacyToken() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearLegacyToken() => $_clearField(1);
+}
+
+class ExchangeLegacyTokenResponse extends $pb.GeneratedMessage {
+  factory ExchangeLegacyTokenResponse({
+    Subject? subject,
+    Session? session,
+    $core.String? token,
+  }) {
+    final result = ExchangeLegacyTokenResponse._();
+    if (subject != null) result.subject = subject;
+    if (session != null) result.session = session;
+    if (token != null) result.token = token;
+    return result;
+  }
+
+  ExchangeLegacyTokenResponse._();
+
+  factory ExchangeLegacyTokenResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExchangeLegacyTokenResponse()..mergeFromBuffer(data, registry);
+  factory ExchangeLegacyTokenResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExchangeLegacyTokenResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ExchangeLegacyTokenResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: ExchangeLegacyTokenResponse.$_createMessage)
+    ..aOM<Subject>(1, _omitFieldNames ? '' : 'subject',
+        subBuilder: Subject.$_createMessage)
+    ..aOM<Session>(2, _omitFieldNames ? '' : 'session',
+        subBuilder: Session.$_createMessage)
+    ..aOS(3, _omitFieldNames ? '' : 'token')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExchangeLegacyTokenResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExchangeLegacyTokenResponse copyWith(
+          void Function(ExchangeLegacyTokenResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as ExchangeLegacyTokenResponse))
+          as ExchangeLegacyTokenResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ExchangeLegacyTokenResponse() / ExchangeLegacyTokenResponse.new instead')
+  static ExchangeLegacyTokenResponse create() =>
+      ExchangeLegacyTokenResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ExchangeLegacyTokenResponse._();
+  @$core.override
+  ExchangeLegacyTokenResponse createEmptyInstance() =>
+      ExchangeLegacyTokenResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ExchangeLegacyTokenResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ExchangeLegacyTokenResponse>(
+          ExchangeLegacyTokenResponse.$_createMessage);
+  static ExchangeLegacyTokenResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Subject get subject => $_getN(0);
+  @$pb.TagNumber(1)
+  set subject(Subject value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSubject() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSubject() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Subject ensureSubject() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  Session get session => $_getN(1);
+  @$pb.TagNumber(2)
+  set session(Session value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSession() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSession() => $_clearField(2);
+  @$pb.TagNumber(2)
+  Session ensureSession() => $_ensure(1);
+
+  /// As in Redemption: empty for browsers, which get a cookie.
   @$pb.TagNumber(3)
-  $core.bool get created => $_getBF(2);
+  $core.String get token => $_getSZ(2);
   @$pb.TagNumber(3)
-  set created($core.bool value) => $_setBool(2, value);
+  set token($core.String value) => $_setString(2, value);
   @$pb.TagNumber(3)
-  $core.bool hasCreated() => $_has(2);
+  $core.bool hasToken() => $_has(2);
   @$pb.TagNumber(3)
-  void clearCreated() => $_clearField(3);
-
-  @$pb.TagNumber(4)
-  $core.String get continuePath => $_getSZ(3);
-  @$pb.TagNumber(4)
-  set continuePath($core.String value) => $_setString(3, value);
-  @$pb.TagNumber(4)
-  $core.bool hasContinuePath() => $_has(3);
-  @$pb.TagNumber(4)
-  void clearContinuePath() => $_clearField(4);
-
-  /// Set when a session was started.
-  @$pb.TagNumber(5)
-  Session get session => $_getN(4);
-  @$pb.TagNumber(5)
-  set session(Session value) => $_setField(5, value);
-  @$pb.TagNumber(5)
-  $core.bool hasSession() => $_has(4);
-  @$pb.TagNumber(5)
-  void clearSession() => $_clearField(5);
-  @$pb.TagNumber(5)
-  Session ensureSession() => $_ensure(4);
-
-  /// The session token, for non-browser callers only. Browsers get a cookie instead and this is
-  /// empty, so the token never reaches JavaScript.
-  @$pb.TagNumber(6)
-  $core.String get token => $_getSZ(5);
-  @$pb.TagNumber(6)
-  set token($core.String value) => $_setString(5, value);
-  @$pb.TagNumber(6)
-  $core.bool hasToken() => $_has(5);
-  @$pb.TagNumber(6)
-  void clearToken() => $_clearField(6);
+  void clearToken() => $_clearField(3);
 }
 
 class GetSessionRequest extends $pb.GeneratedMessage {
@@ -872,13 +1517,7 @@ class RevokeSessionResponse extends $pb.GeneratedMessage {
 }
 
 class SignOutRequest extends $pb.GeneratedMessage {
-  factory SignOutRequest({
-    $core.bool? everywhere,
-  }) {
-    final result = SignOutRequest._();
-    if (everywhere != null) result.everywhere = everywhere;
-    return result;
-  }
+  factory SignOutRequest() => SignOutRequest._();
 
   SignOutRequest._();
 
@@ -893,7 +1532,6 @@ class SignOutRequest extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'SignOutRequest',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
       createEmptyInstance: SignOutRequest.$_createMessage)
-    ..aOB(1, _omitFieldNames ? '' : 'everywhere')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -917,16 +1555,6 @@ class SignOutRequest extends $pb.GeneratedMessage {
       _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SignOutRequest>(
           SignOutRequest.$_createMessage);
   static SignOutRequest? _defaultInstance;
-
-  /// End every session of the subject, this one included.
-  @$pb.TagNumber(1)
-  $core.bool get everywhere => $_getBF(0);
-  @$pb.TagNumber(1)
-  set everywhere($core.bool value) => $_setBool(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasEverywhere() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearEverywhere() => $_clearField(1);
 }
 
 class SignOutResponse extends $pb.GeneratedMessage {
@@ -968,6 +1596,95 @@ class SignOutResponse extends $pb.GeneratedMessage {
       _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SignOutResponse>(
           SignOutResponse.$_createMessage);
   static SignOutResponse? _defaultInstance;
+}
+
+class SignOutEverywhereRequest extends $pb.GeneratedMessage {
+  factory SignOutEverywhereRequest() => SignOutEverywhereRequest._();
+
+  SignOutEverywhereRequest._();
+
+  factory SignOutEverywhereRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SignOutEverywhereRequest()..mergeFromBuffer(data, registry);
+  factory SignOutEverywhereRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SignOutEverywhereRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SignOutEverywhereRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: SignOutEverywhereRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignOutEverywhereRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignOutEverywhereRequest copyWith(
+          void Function(SignOutEverywhereRequest) updates) =>
+      super.copyWith((message) => updates(message as SignOutEverywhereRequest))
+          as SignOutEverywhereRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SignOutEverywhereRequest() / SignOutEverywhereRequest.new instead')
+  static SignOutEverywhereRequest create() => SignOutEverywhereRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SignOutEverywhereRequest._();
+  @$core.override
+  SignOutEverywhereRequest createEmptyInstance() =>
+      SignOutEverywhereRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SignOutEverywhereRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SignOutEverywhereRequest>(
+          SignOutEverywhereRequest.$_createMessage);
+  static SignOutEverywhereRequest? _defaultInstance;
+}
+
+class SignOutEverywhereResponse extends $pb.GeneratedMessage {
+  factory SignOutEverywhereResponse() => SignOutEverywhereResponse._();
+
+  SignOutEverywhereResponse._();
+
+  factory SignOutEverywhereResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SignOutEverywhereResponse()..mergeFromBuffer(data, registry);
+  factory SignOutEverywhereResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SignOutEverywhereResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SignOutEverywhereResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: SignOutEverywhereResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignOutEverywhereResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignOutEverywhereResponse copyWith(
+          void Function(SignOutEverywhereResponse) updates) =>
+      super.copyWith((message) => updates(message as SignOutEverywhereResponse))
+          as SignOutEverywhereResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SignOutEverywhereResponse() / SignOutEverywhereResponse.new instead')
+  static SignOutEverywhereResponse create() => SignOutEverywhereResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SignOutEverywhereResponse._();
+  @$core.override
+  SignOutEverywhereResponse createEmptyInstance() =>
+      SignOutEverywhereResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SignOutEverywhereResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SignOutEverywhereResponse>(
+          SignOutEverywhereResponse.$_createMessage);
+  static SignOutEverywhereResponse? _defaultInstance;
 }
 
 /// Failure is the error detail of every failed call.
@@ -1046,7 +1763,8 @@ class Failure extends $pb.GeneratedMessage {
 /// AuthService is what first-party clients call to sign in and manage their sessions.
 ///
 /// Browsers authenticate with an HttpOnly cookie the server sets; native clients send
-/// "Authorization: Bearer <token>". A request carrying both is refused.
+/// "Authorization: Bearer <token>". A request carrying both is refused, and so is any call made
+/// with an assistant's (OAuth) token.
 ///
 /// Every failure carries a Failure detail; clients branch on Failure.reason, never on a message.
 class AuthServiceApi {
@@ -1054,19 +1772,45 @@ class AuthServiceApi {
 
   AuthServiceApi(this._client);
 
-  /// StartEmailLink e-mails a one-time link. For SIGN_IN it answers the same whether or not the
-  /// address is known or admitted. VERIFY_EMAIL and CHANGE_EMAIL need a signed-in caller.
+  /// StartEmailLink e-mails a sign-in link and a short code. It answers the same whether or not
+  /// the address is known or admitted.
   $async.Future<StartEmailLinkResponse> startEmailLink(
           $pb.ClientContext? ctx, StartEmailLinkRequest request) =>
       _client.invoke<StartEmailLinkResponse>(ctx, 'AuthService',
           'StartEmailLink', request, StartEmailLinkResponse());
 
-  /// RedeemEmailLink consumes the code from a link. For SIGN_IN it starts a session: a browser
-  /// caller gets a cookie, any other caller gets the token in the response.
+  /// DescribeEmailLink tells a redemption page what a link is for without spending it, so the
+  /// page can show a button. Mail scanners load pages; only people press buttons.
+  $async.Future<DescribeEmailLinkResponse> describeEmailLink(
+          $pb.ClientContext? ctx, DescribeEmailLinkRequest request) =>
+      _client.invoke<DescribeEmailLinkResponse>(ctx, 'AuthService',
+          'DescribeEmailLink', request, DescribeEmailLinkResponse());
+
+  /// RedeemEmailLink spends the code from a link's fragment.
   $async.Future<RedeemEmailLinkResponse> redeemEmailLink(
           $pb.ClientContext? ctx, RedeemEmailLinkRequest request) =>
       _client.invoke<RedeemEmailLinkResponse>(ctx, 'AuthService',
           'RedeemEmailLink', request, RedeemEmailLinkResponse());
+
+  /// RedeemShortCode spends the short code from the same e-mail, on the device that started it.
+  $async.Future<RedeemShortCodeResponse> redeemShortCode(
+          $pb.ClientContext? ctx, RedeemShortCodeRequest request) =>
+      _client.invoke<RedeemShortCodeResponse>(ctx, 'AuthService',
+          'RedeemShortCode', request, RedeemShortCodeResponse());
+
+  /// StartEmailChange e-mails a link to a new address and a notice to the current one. It needs
+  /// a recent sign-in.
+  $async.Future<StartEmailChangeResponse> startEmailChange(
+          $pb.ClientContext? ctx, StartEmailChangeRequest request) =>
+      _client.invoke<StartEmailChangeResponse>(ctx, 'AuthService',
+          'StartEmailChange', request, StartEmailChangeResponse());
+
+  /// ExchangeLegacyToken trades a valid token of the identity provider the product is leaving for
+  /// a session, once, so people already signed in stay signed in.
+  $async.Future<ExchangeLegacyTokenResponse> exchangeLegacyToken(
+          $pb.ClientContext? ctx, ExchangeLegacyTokenRequest request) =>
+      _client.invoke<ExchangeLegacyTokenResponse>(ctx, 'AuthService',
+          'ExchangeLegacyToken', request, ExchangeLegacyTokenResponse());
 
   /// GetSession returns the caller's subject and session.
   $async.Future<GetSessionResponse> getSession(
@@ -1086,11 +1830,17 @@ class AuthServiceApi {
       _client.invoke<RevokeSessionResponse>(ctx, 'AuthService', 'RevokeSession',
           request, RevokeSessionResponse());
 
-  /// SignOut ends the caller's session, or all of them.
+  /// SignOut ends the caller's session.
   $async.Future<SignOutResponse> signOut(
           $pb.ClientContext? ctx, SignOutRequest request) =>
       _client.invoke<SignOutResponse>(
           ctx, 'AuthService', 'SignOut', request, SignOutResponse());
+
+  /// SignOutEverywhere ends every session of the caller and revokes every assistant grant.
+  $async.Future<SignOutEverywhereResponse> signOutEverywhere(
+          $pb.ClientContext? ctx, SignOutEverywhereRequest request) =>
+      _client.invoke<SignOutEverywhereResponse>(ctx, 'AuthService',
+          'SignOutEverywhere', request, SignOutEverywhereResponse());
 }
 
 const $core.bool _omitFieldNames =

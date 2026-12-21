@@ -10,43 +10,54 @@ option go_package = "github.com/YodSoft/yod-auth/proto/yodauth/v1;yodauthv1";
 // AuthService is what first-party clients call to sign in and manage their sessions.
 //
 // Browsers authenticate with an HttpOnly cookie the server sets; native clients send
-// "Authorization: Bearer <token>". A request carrying both is refused.
+// "Authorization: Bearer <token>". A request carrying both is refused, and so is any call made
+// with an assistant's (OAuth) token.
 //
 // Every failure carries a Failure detail; clients branch on Failure.reason, never on a message.
 service AuthService {
-  // StartEmailLink e-mails a one-time link. For SIGN_IN it answers the same whether or not the
-  // address is known or admitted. VERIFY_EMAIL and CHANGE_EMAIL need a signed-in caller.
+  // StartEmailLink e-mails a sign-in link and a short code. It answers the same whether or not
+  // the address is known or admitted.
   rpc StartEmailLink(StartEmailLinkRequest) returns (StartEmailLinkResponse);
 
-  // RedeemEmailLink consumes the code from a link. For SIGN_IN it starts a session: a browser
-  // caller gets a cookie, any other caller gets the token in the response.
+  // DescribeEmailLink tells a redemption page what a link is for without spending it, so the
+  // page can show a button. Mail scanners load pages; only people press buttons.
+  rpc DescribeEmailLink(DescribeEmailLinkRequest) returns (DescribeEmailLinkResponse);
+
+  // RedeemEmailLink spends the code from a link's fragment.
   rpc RedeemEmailLink(RedeemEmailLinkRequest) returns (RedeemEmailLinkResponse);
 
+  // RedeemShortCode spends the short code from the same e-mail, on the device that started it.
+  rpc RedeemShortCode(RedeemShortCodeRequest) returns (RedeemShortCodeResponse);
+
+  // StartEmailChange e-mails a link to a new address and a notice to the current one. It needs
+  // a recent sign-in.
+  rpc StartEmailChange(StartEmailChangeRequest) returns (StartEmailChangeResponse);
+
+  // ExchangeLegacyToken trades a valid token of the identity provider the product is leaving for
+  // a session, once, so people already signed in stay signed in.
+  rpc ExchangeLegacyToken(ExchangeLegacyTokenRequest) returns (ExchangeLegacyTokenResponse);
+
   // GetSession returns the caller's subject and session.
-  rpc GetSession(GetSessionRequest) returns (GetSessionResponse) {
-    option idempotency_level = NO_SIDE_EFFECTS;
-  }
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse);
 
   // ListSessions returns the caller's live sessions, most recently used first.
-  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {
-    option idempotency_level = NO_SIDE_EFFECTS;
-  }
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
 
   // RevokeSession ends one of the caller's sessions.
   rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse);
 
-  // SignOut ends the caller's session, or all of them.
+  // SignOut ends the caller's session.
   rpc SignOut(SignOutRequest) returns (SignOutResponse);
+
+  // SignOutEverywhere ends every session of the caller and revokes every assistant grant.
+  rpc SignOutEverywhere(SignOutEverywhereRequest) returns (SignOutEverywhereResponse);
 }
 
 enum LinkPurpose {
   LINK_PURPOSE_UNSPECIFIED = 0;
   LINK_PURPOSE_SIGN_IN = 1;
-  LINK_PURPOSE_VERIFY_EMAIL = 2;
-  LINK_PURPOSE_CHANGE_EMAIL = 3;
-  // Invitations are started by the product's own code, never through this service; the value
-  // exists so a redeemed invite can say what it was.
-  LINK_PURPOSE_INVITE = 4;
+  LINK_PURPOSE_CHANGE_EMAIL = 2;
+  LINK_PURPOSE_RESET_PASSWORD = 3;
 }
 
 message Subject {
@@ -61,36 +72,84 @@ message Session {
   google.protobuf.Timestamp created_at = 3;
   google.protobuf.Timestamp authenticated_at = 4;
   google.protobuf.Timestamp last_seen_at = 5;
-  string user_agent = 6;
+  google.protobuf.Timestamp expires_at = 6;
+  string user_agent = 7;
   // True for the session that made the call.
-  bool current = 7;
+  bool current = 8;
 }
 
-message StartEmailLinkRequest {
-  string email = 1;
-  LinkPurpose purpose = 2;
-  // A path on the app to continue to after redemption, e.g. "/settings". Optional.
-  string continue_path = 3;
-}
-
-message StartEmailLinkResponse {}
-
-message RedeemEmailLinkRequest {
-  // The code from the link's fragment.
-  string code = 1;
-}
-
-message RedeemEmailLinkResponse {
+// Redemption is the outcome of spending a link or a short code.
+message Redemption {
   LinkPurpose purpose = 1;
   Subject subject = 2;
   // The subject was created by this redemption.
   bool created = 3;
-  string continue_path = 4;
+  // The route name the app should show next, from the product's allow-list.
+  string route = 4;
   // Set when a session was started.
   Session session = 5;
   // The session token, for non-browser callers only. Browsers get a cookie instead and this is
   // empty, so the token never reaches JavaScript.
   string token = 6;
+}
+
+message StartEmailLinkRequest {
+  string email = 1;
+  // A route name from the product's allow-list; empty for the default.
+  string route = 2;
+}
+
+message StartEmailLinkResponse {
+  // Identifies this request; RedeemShortCode needs it.
+  string flow_id = 1;
+}
+
+message DescribeEmailLinkRequest {
+  string code = 1;
+}
+
+message DescribeEmailLinkResponse {
+  LinkPurpose purpose = 1;
+  // e.g. "a**@example.com".
+  string email_masked = 2;
+  string route = 3;
+}
+
+message RedeemEmailLinkRequest {
+  string code = 1;
+}
+
+message RedeemEmailLinkResponse {
+  Redemption redemption = 1;
+}
+
+message RedeemShortCodeRequest {
+  string flow_id = 1;
+  string short_code = 2;
+}
+
+message RedeemShortCodeResponse {
+  Redemption redemption = 1;
+}
+
+message StartEmailChangeRequest {
+  string new_email = 1;
+  string route = 2;
+}
+
+message StartEmailChangeResponse {
+  string flow_id = 1;
+}
+
+message ExchangeLegacyTokenRequest {
+  string legacy_token = 1;
+}
+
+message ExchangeLegacyTokenResponse {
+  Subject subject = 1;
+  Session session = 2;
+  // As in Redemption: empty for browsers, which get a cookie.
+  string token = 3;
 }
 
 message GetSessionRequest {}
@@ -112,12 +171,13 @@ message RevokeSessionRequest {
 
 message RevokeSessionResponse {}
 
-message SignOutRequest {
-  // End every session of the subject, this one included.
-  bool everywhere = 1;
-}
+message SignOutRequest {}
 
 message SignOutResponse {}
+
+message SignOutEverywhereRequest {}
+
+message SignOutEverywhereResponse {}
 
 // Failure is the error detail of every failed call.
 message Failure {
@@ -125,7 +185,7 @@ message Failure {
     REASON_UNSPECIFIED = 0;
     REASON_UNAUTHENTICATED = 1;
     REASON_AMBIGUOUS_CREDENTIALS = 2;
-    // The link is unknown, used or expired. Ask for a new one.
+    // The link or short code is unknown, used or expired. Ask for a new one.
     REASON_LINK_GONE = 3;
     REASON_NOT_ADMITTED = 4;
     REASON_DISABLED = 5;
@@ -134,6 +194,11 @@ message Failure {
     REASON_INVALID_ARGUMENT = 8;
     REASON_EXISTS = 9;
     REASON_NOT_FOUND = 10;
+    // The action needs a recent sign-in. Sign in again, then retry.
+    REASON_STALE_SIGN_IN = 11;
+    // An assistant's token may not call this.
+    REASON_ASSISTANT_REFUSED = 12;
+    REASON_UNAVAILABLE = 13;
   }
   Reason reason = 1;
   // Set with REASON_RATE_LIMITED.

@@ -5,30 +5,19 @@ import (
 	"time"
 )
 
-// Purpose is what an e-mail link is for.
+// Purpose is what an e-mail link is for. It is fixed by the entry point that starts the link,
+// never taken from an anonymous caller.
 type Purpose string
 
-// Purposes.
+// Purposes. reset_password arrives with passwords.
 const (
-	PurposeSignIn      Purpose = "sign_in"
-	PurposeVerifyEmail Purpose = "verify_email"
-	PurposeChangeEmail Purpose = "change_email"
-	PurposeInvite      Purpose = "invite"
+	PurposeSignIn        Purpose = "sign_in"
+	PurposeChangeEmail   Purpose = "change_email"
+	PurposeResetPassword Purpose = "reset_password"
 )
 
-// AdmissionRequest describes a sign-in the product may refuse.
-type AdmissionRequest struct {
-	Method  Method
-	Purpose Purpose
-	// Email is normalised. It is verified when Stage is StageRedeem (the person proved the mailbox).
-	Email string
-	// Subject is the existing subject for this e-mail, or nil when signing in would create one.
-	Subject *Subject
-	Stage   AdmissionStage
-}
-
-// AdmissionStage says when admission is asked. A product may answer differently at each stage,
-// and the library asks again at redemption because the answer may have changed since the start.
+// AdmissionStage says when admission is asked. The library asks again at redemption because the
+// answer may have changed since the start.
 type AdmissionStage string
 
 // Admission stages.
@@ -36,6 +25,20 @@ const (
 	StageStart  AdmissionStage = "start"
 	StageRedeem AdmissionStage = "redeem"
 )
+
+// AdmissionRequest describes a sign-in the product may refuse.
+type AdmissionRequest struct {
+	Method  Method
+	Purpose Purpose
+	Stage   AdmissionStage
+	// Email is normalised. At StageRedeem the person has proven the mailbox.
+	Email string
+	// Issuer and HostedDomain are set for ID-token sign-in.
+	Issuer       string
+	HostedDomain string
+	// Subject is the existing subject, or nil when signing in would create one.
+	Subject *Subject
+}
 
 // Decision is the product's answer to an admission request.
 type Decision bool
@@ -47,7 +50,7 @@ const (
 )
 
 // Admission decides who may sign in. Invite-only products refuse unknown e-mails here. Accounts,
-// tenants and roles stay in the product; this hook is where the product consults them.
+// tenants, roles and invitations stay in the product; this hook is where it consults them.
 type Admission interface {
 	MaySignIn(ctx context.Context, req AdmissionRequest) (Decision, error)
 }
@@ -71,22 +74,39 @@ var AdmitExisting Admission = AdmissionFunc(func(_ context.Context, r AdmissionR
 	return Decision(r.Subject != nil), nil
 })
 
-// LinkMail is an e-mail the product renders and sends. URL carries a secret: the product must not
-// log it.
+// MailKind tells the product which e-mail to render.
+type MailKind string
+
+// Mail kinds.
+const (
+	// MailLink carries a link and a short code.
+	MailLink MailKind = "link"
+	// MailChangeNotice tells the old address that a change to another address was asked for.
+	// It carries no link and no code.
+	MailChangeNotice MailKind = "change_notice"
+)
+
+// LinkMail is an e-mail the product renders and queues. URL and ShortCode are secrets: the
+// product must not log them.
 type LinkMail struct {
+	Kind      MailKind
+	Purpose   Purpose
 	To        string
 	URL       string
-	Purpose   Purpose
+	ShortCode string
 	ExpiresAt time.Time
-	// SubjectID is set when the link is for an existing subject.
+	// SubjectID is set when the mail concerns an existing subject.
 	SubjectID string
+	// NewEmailMasked is set on MailChangeNotice, e.g. "a***@example.com".
+	NewEmailMasked string
+	// Route is the product route the person lands on after redemption.
+	Route string
 }
 
-// Mailer sends e-mail links. The answer to the caller does not wait on the mail being delivered
-// in any observable way, so a Mailer should enqueue rather than talk SMTP inline: a slow send
-// would let a caller tell admitted addresses from refused ones by timing.
+// Mailer queues e-mails. Enqueue must only queue: sending inline is a contract violation, because
+// the time it takes would tell a caller which addresses are admitted.
 type Mailer interface {
-	SendLink(ctx context.Context, m LinkMail) error
+	Enqueue(ctx context.Context, m LinkMail) error
 }
 
 // EventType names an audit event.
@@ -94,19 +114,23 @@ type EventType string
 
 // Event types.
 const (
-	EventSignedIn         EventType = "signed_in"
-	EventSubjectCreated   EventType = "subject_created"
-	EventSessionRevoked   EventType = "session_revoked"
-	EventSessionEvicted   EventType = "session_evicted"
-	EventSessionsRevoked  EventType = "sessions_revoked"
-	EventLinkSent         EventType = "link_sent"
-	EventLinkRefused      EventType = "link_refused"
-	EventLinkMailFailed   EventType = "link_mail_failed"
-	EventLinkRedeemed     EventType = "link_redeemed"
-	EventEmailVerified    EventType = "email_verified"
-	EventEmailChanged     EventType = "email_changed"
-	EventSubjectDisabled  EventType = "subject_disabled"
-	EventFallbackAccepted EventType = "fallback_accepted"
+	EventSignedIn           EventType = "signed_in"
+	EventSubjectCreated     EventType = "subject_created"
+	EventSubjectDisabled    EventType = "subject_disabled"
+	EventSubjectDeleted     EventType = "subject_deleted"
+	EventSessionRevoked     EventType = "session_revoked"
+	EventSessionEvicted     EventType = "session_evicted"
+	EventRevokedAll         EventType = "revoked_all"
+	EventLinkQueued         EventType = "link_queued"
+	EventLinkRefused        EventType = "link_refused"
+	EventLinkMailFailed     EventType = "link_mail_failed"
+	EventLinkRedeemed       EventType = "link_redeemed"
+	EventShortCodeExhausted EventType = "short_code_exhausted"
+	EventEmailChanged       EventType = "email_changed"
+	EventEmailClaimed       EventType = "email_claimed" // first verification removed other ways in
+	EventFallbackAccepted   EventType = "fallback_accepted"
+	EventLegacyExchanged    EventType = "legacy_exchanged"
+	EventAssistantRefused   EventType = "assistant_refused"
 )
 
 // Event is an audit record. It never carries a secret.
@@ -122,7 +146,7 @@ type Event struct {
 	Err       error
 }
 
-// Events receives the audit stream. Emit must not block for long; it is called inline.
+// Events receives the audit stream. Emit is called inline and must not block for long.
 type Events interface {
 	Emit(ctx context.Context, e Event)
 }
@@ -135,3 +159,7 @@ func (f EventsFunc) Emit(ctx context.Context, e Event) { f(ctx, e) }
 
 // NoEvents discards events.
 var NoEvents Events = EventsFunc(func(context.Context, Event) {})
+
+// SubjectCreated runs inside the transaction that creates a subject, so the product's own rows
+// (a profile, a membership) commit or roll back with it.
+type SubjectCreated func(ctx context.Context, s Subject) error

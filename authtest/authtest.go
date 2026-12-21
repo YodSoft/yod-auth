@@ -32,8 +32,10 @@ type Factory func(t *testing.T, now func() time.Time) store.Store
 
 // Run runs the whole suite.
 func Run(t *testing.T, f Factory) {
+	t.Run("Tx", func(t *testing.T) { Tx(t, f) })
 	t.Run("Identities", func(t *testing.T) { Identities(t, f) })
 	t.Run("Sessions", func(t *testing.T) { Sessions(t, f) })
+	t.Run("Passwords", func(t *testing.T) { Passwords(t, f) })
 	t.Run("Ephemeral", func(t *testing.T) { Ephemeral(t, f) })
 	t.Run("Limiter", func(t *testing.T) { Limiter(t, f) })
 }
@@ -174,6 +176,61 @@ func Identities(t *testing.T, f Factory) {
 		}
 	})
 
+	t.Run("UnlinkAllExternal", func(t *testing.T) {
+		s, c := setup(t, f)
+		newSubject(t, s, "id-1", "", c.Now())
+		newSubject(t, s, "id-2", "", c.Now())
+		must(t, s.Identities.LinkExternal(ctx, "id-1", "https://idp.example.com", "1"))
+		must(t, s.Identities.LinkExternal(ctx, "id-1", "https://other.example.com", "1"))
+		must(t, s.Identities.LinkExternal(ctx, "id-2", "https://idp.example.com", "2"))
+		must(t, s.Identities.UnlinkAllExternal(ctx, "id-1"))
+		for _, iss := range []string{"https://idp.example.com", "https://other.example.com"} {
+			if got, _ := s.Identities.ByExternal(ctx, iss, "1"); got != nil {
+				t.Errorf("%s link survived", iss)
+			}
+		}
+		if got, _ := s.Identities.ByExternal(ctx, "https://idp.example.com", "2"); got == nil {
+			t.Error("another subject's link removed")
+		}
+		// The pair is free again.
+		must(t, s.Identities.LinkExternal(ctx, "id-2", "https://idp.example.com", "1"))
+	})
+
+	t.Run("DeleteCascades", func(t *testing.T) {
+		s, c := setup(t, f)
+		newSubject(t, s, "id-1", "ana@example.com", c.Now())
+		newSubject(t, s, "id-2", "bob@example.com", c.Now())
+		must(t, s.Identities.LinkExternal(ctx, "id-1", "https://idp.example.com", "1"))
+		must(t, s.Sessions.Insert(ctx, row("s1", "id-1", 1, c.Now())))
+		must(t, s.Sessions.Insert(ctx, row("s2", "id-2", 2, c.Now())))
+		must(t, s.Passwords.Set(ctx, "id-1", "$x$1"))
+		must(t, s.Identities.Delete(ctx, "id-1"))
+		if got, _ := s.Identities.ByID(ctx, "id-1"); got != nil {
+			t.Error("subject survived")
+		}
+		if got, _ := s.Identities.ByEmail(ctx, "ana@example.com"); got != nil {
+			t.Error("e-mail still resolves")
+		}
+		if got, _ := s.Identities.ByExternal(ctx, "https://idp.example.com", "1"); got != nil {
+			t.Error("external link survived")
+		}
+		if rows, _ := s.Sessions.ListFor(ctx, "id-1"); len(rows) != 0 {
+			t.Error("sessions survived")
+		}
+		if got, _ := s.Sessions.ByHash(ctx, bytes.Repeat([]byte{1}, 32)); got != nil {
+			t.Error("session resolves by hash")
+		}
+		if phc, _ := s.Passwords.Get(ctx, "id-1"); phc != "" {
+			t.Error("password survived")
+		}
+		if rows, _ := s.Sessions.ListFor(ctx, "id-2"); len(rows) != 1 {
+			t.Error("another subject's session removed")
+		}
+		must(t, s.Identities.Delete(ctx, "id-1"))
+		// The address is free again.
+		newSubject(t, s, "id-3", "ana@example.com", c.Now())
+	})
+
 	t.Run("VerifyAndDisable", func(t *testing.T) {
 		s, c := setup(t, f)
 		newSubject(t, s, "id-1", "ana@example.com", c.Now())
@@ -200,7 +257,7 @@ func Identities(t *testing.T, f Factory) {
 func row(id, subject string, hash byte, at time.Time) store.SessionRow {
 	return store.SessionRow{
 		ID: id, Hash: bytes.Repeat([]byte{hash}, 32), SubjectID: subject, Method: yodauth.MethodEmailLink,
-		CreatedAt: at, AuthenticatedAt: at, LastSeenAt: at, UserAgent: "test",
+		Transport: store.TransportBearer, CreatedAt: at, AuthenticatedAt: at, LastSeenAt: at, UserAgent: "test",
 	}
 }
 
@@ -214,7 +271,7 @@ func Sessions(t *testing.T, f Factory) {
 		must(t, s.Sessions.Insert(ctx, r))
 		got, err := s.Sessions.ByHash(ctx, r.Hash)
 		must(t, err)
-		if got == nil || got.ID != "s1" || got.SubjectID != "id-1" || got.Method != r.Method ||
+		if got == nil || got.ID != "s1" || got.SubjectID != "id-1" || got.Method != r.Method || got.Transport != r.Transport ||
 			!got.CreatedAt.Equal(r.CreatedAt) || !got.AuthenticatedAt.Equal(r.AuthenticatedAt) ||
 			!got.LastSeenAt.Equal(r.LastSeenAt) || got.UserAgent != "test" || !bytes.Equal(got.Hash, r.Hash) {
 			t.Fatalf("ByHash = %+v", got)
@@ -255,16 +312,29 @@ func Sessions(t *testing.T, f Factory) {
 		s, c := setup(t, f)
 		r := row("s1", "id-1", 1, c.Now())
 		must(t, s.Sessions.Insert(ctx, r))
-		ok, err := s.Sessions.Delete(ctx, r.Hash)
-		must(t, err)
-		if !ok {
-			t.Error("Delete of a present row reported false")
-		}
+		must(t, s.Sessions.Delete(ctx, r.Hash))
 		if got, _ := s.Sessions.ByHash(ctx, r.Hash); got != nil {
 			t.Fatal("row survived Delete")
 		}
-		if ok, _ := s.Sessions.Delete(ctx, r.Hash); ok {
-			t.Error("Delete of an absent row reported true")
+		must(t, s.Sessions.Delete(ctx, r.Hash))
+	})
+
+	t.Run("DeleteForIsScopedToTheSubject", func(t *testing.T) {
+		s, c := setup(t, f)
+		must(t, s.Sessions.Insert(ctx, row("s1", "id-1", 1, c.Now())))
+		ok, err := s.Sessions.DeleteFor(ctx, "id-2", "s1")
+		must(t, err)
+		if ok {
+			t.Fatal("another subject deleted the session by its id")
+		}
+		if got, _ := s.Sessions.ByHash(ctx, bytes.Repeat([]byte{1}, 32)); got == nil {
+			t.Fatal("session gone after a foreign DeleteFor")
+		}
+		if ok, _ := s.Sessions.DeleteFor(ctx, "id-1", "s1"); !ok {
+			t.Fatal("owner could not delete")
+		}
+		if ok, _ := s.Sessions.DeleteFor(ctx, "id-1", "s1"); ok {
+			t.Fatal("second DeleteFor reported true")
 		}
 	})
 
@@ -283,7 +353,7 @@ func Sessions(t *testing.T, f Factory) {
 		if fmt.Sprint(ids) != "[s0 s1 s2]" {
 			t.Fatalf("ListFor = %v", ids)
 		}
-		n, err := s.Sessions.DeleteAllFor(ctx, "id-1", bytes.Repeat([]byte{2}, 32))
+		n, err := s.Sessions.DeleteAllFor(ctx, "id-1", "s1")
 		must(t, err)
 		if n != 2 {
 			t.Errorf("DeleteAllFor removed %d, want 2", n)
@@ -294,9 +364,9 @@ func Sessions(t *testing.T, f Factory) {
 		if list, _ := s.Sessions.ListFor(ctx, "id-2"); len(list) != 1 {
 			t.Error("DeleteAllFor touched another subject")
 		}
-		n, _ = s.Sessions.DeleteAllFor(ctx, "id-1", nil)
+		n, _ = s.Sessions.DeleteAllFor(ctx, "id-1", "")
 		if n != 1 {
-			t.Errorf("DeleteAllFor(nil) removed %d, want 1", n)
+			t.Errorf("DeleteAllFor(\"\") removed %d, want 1", n)
 		}
 		if list, _ := s.Sessions.ListFor(ctx, "nobody"); len(list) != 0 {
 			t.Error("ListFor of nobody is not empty")
@@ -383,6 +453,40 @@ func Ephemeral(t *testing.T, f Factory) {
 		if got, _, _ := s.Ephemeral.Get(ctx, "k"); string(got) != "v" {
 			t.Fatalf("store aliases the caller's slice: %q", got)
 		}
+	})
+
+	t.Run("Incr", func(t *testing.T) {
+		s, c := setup(t, f)
+		for want := int64(1); want <= 3; want++ {
+			n, err := s.Ephemeral.Incr(ctx, "n", time.Minute)
+			must(t, err)
+			if n != want {
+				t.Fatalf("Incr = %d, want %d", n, want)
+			}
+			c.Advance(10 * time.Second)
+		}
+		// Incrementing does not extend the counter's life.
+		c.Advance(30 * time.Second)
+		if n, _ := s.Ephemeral.Incr(ctx, "n", time.Minute); n != 1 {
+			t.Fatalf("expired counter continued at %d", n)
+		}
+	})
+
+	t.Run("ConcurrentIncrCountsEveryCall", func(t *testing.T) {
+		s, _ := setup(t, f)
+		var wg sync.WaitGroup
+		seen := make([]atomic.Bool, 21)
+		for range 20 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				n, err := s.Ephemeral.Incr(ctx, "n", time.Minute)
+				if err != nil || n < 1 || n > 20 || seen[n].Swap(true) {
+					t.Errorf("Incr returned %d, %v (or twice)", n, err)
+				}
+			}()
+		}
+		wg.Wait()
 	})
 
 	t.Run("ConcurrentTakeSucceedsOnce", func(t *testing.T) {
@@ -484,6 +588,135 @@ func Limiter(t *testing.T, f Factory) {
 		wg.Wait()
 		if allowed.Load() != int32(rule.Limit) {
 			t.Fatalf("%d of 20 allowed, want %d", allowed.Load(), rule.Limit)
+		}
+	})
+}
+
+// Tx checks that a failed transaction leaves no trace and a nested one joins its parent.
+func Tx(t *testing.T, f Factory) {
+	ctx := context.Background()
+	boom := errors.New("boom")
+
+	t.Run("RollbackOnError", func(t *testing.T) {
+		s, c := setup(t, f)
+		newSubject(t, s, "id-0", "old@example.com", c.Now())
+		err := s.Tx.InTx(ctx, func(ctx context.Context) error {
+			if _, err := s.Identities.Create(ctx, yodauth.NewSubject{ID: "id-1", Email: "ana@example.com", CreatedAt: c.Now()}); err != nil {
+				return err
+			}
+			if err := s.Identities.SetEmail(ctx, "id-0", "new@example.com", c.Now()); err != nil {
+				return err
+			}
+			if err := s.Sessions.Insert(ctx, row("s1", "id-1", 1, c.Now())); err != nil {
+				return err
+			}
+			if err := s.Passwords.Set(ctx, "id-0", "$x$1"); err != nil {
+				return err
+			}
+			return boom
+		})
+		if !errors.Is(err, boom) {
+			t.Fatalf("InTx returned %v, want fn's error", err)
+		}
+		if got, _ := s.Identities.ByID(ctx, "id-1"); got != nil {
+			t.Error("subject created in a failed transaction exists")
+		}
+		if got, _ := s.Identities.ByEmail(ctx, "old@example.com"); got == nil {
+			t.Error("e-mail change in a failed transaction stuck")
+		}
+		if got, _ := s.Sessions.ByHash(ctx, bytes.Repeat([]byte{1}, 32)); got != nil {
+			t.Error("session inserted in a failed transaction exists")
+		}
+		if phc, _ := s.Passwords.Get(ctx, "id-0"); phc != "" {
+			t.Error("password set in a failed transaction exists")
+		}
+	})
+
+	t.Run("Commit", func(t *testing.T) {
+		s, c := setup(t, f)
+		must(t, s.Tx.InTx(ctx, func(ctx context.Context) error {
+			_, err := s.Identities.Create(ctx, yodauth.NewSubject{ID: "id-1", Email: "ana@example.com", CreatedAt: c.Now()})
+			return err
+		}))
+		if got, _ := s.Identities.ByID(ctx, "id-1"); got == nil {
+			t.Fatal("committed subject missing")
+		}
+	})
+
+	t.Run("NestedJoinsParent", func(t *testing.T) {
+		s, c := setup(t, f)
+		err := s.Tx.InTx(ctx, func(ctx context.Context) error {
+			if err := s.Tx.InTx(ctx, func(ctx context.Context) error {
+				_, err := s.Identities.Create(ctx, yodauth.NewSubject{ID: "id-1", CreatedAt: c.Now()})
+				return err
+			}); err != nil {
+				return err
+			}
+			return boom
+		})
+		if !errors.Is(err, boom) {
+			t.Fatal(err)
+		}
+		if got, _ := s.Identities.ByID(ctx, "id-1"); got != nil {
+			t.Fatal("inner write survived the outer rollback")
+		}
+	})
+}
+
+// Passwords checks hash storage, above all that Replace never undoes a concurrent Set.
+func Passwords(t *testing.T, f Factory) {
+	ctx := context.Background()
+
+	t.Run("GetSetDelete", func(t *testing.T) {
+		s, _ := setup(t, f)
+		if phc, err := s.Passwords.Get(ctx, "id-1"); phc != "" || err != nil {
+			t.Fatalf("absent = %q, %v", phc, err)
+		}
+		must(t, s.Passwords.Set(ctx, "id-1", "$a$1"))
+		must(t, s.Passwords.Set(ctx, "id-1", "$a$2"))
+		if phc, _ := s.Passwords.Get(ctx, "id-1"); phc != "$a$2" {
+			t.Fatalf("Get = %q", phc)
+		}
+		must(t, s.Passwords.Delete(ctx, "id-1"))
+		must(t, s.Passwords.Delete(ctx, "id-1"))
+		if phc, _ := s.Passwords.Get(ctx, "id-1"); phc != "" {
+			t.Fatal("hash survived Delete")
+		}
+	})
+
+	t.Run("ReplaceIsCompareAndSwap", func(t *testing.T) {
+		s, _ := setup(t, f)
+		if ok, _ := s.Passwords.Replace(ctx, "id-1", "", "$new"); ok {
+			t.Fatal("Replace created a hash where there was none")
+		}
+		must(t, s.Passwords.Set(ctx, "id-1", "$old"))
+		if ok, _ := s.Passwords.Replace(ctx, "id-1", "$other", "$new"); ok {
+			t.Fatal("Replace with a stale old hash wrote")
+		}
+		ok, err := s.Passwords.Replace(ctx, "id-1", "$old", "$new")
+		must(t, err)
+		if !ok {
+			t.Fatal("Replace with the current hash refused")
+		}
+		if phc, _ := s.Passwords.Get(ctx, "id-1"); phc != "$new" {
+			t.Fatalf("Get = %q", phc)
+		}
+	})
+
+	t.Run("ReplaceRacingSetNeverRestoresOld", func(t *testing.T) {
+		s, _ := setup(t, f)
+		for round := range 50 {
+			id := fmt.Sprint("id-", round)
+			must(t, s.Passwords.Set(ctx, id, "$old"))
+			var wg sync.WaitGroup
+			wg.Add(2)
+			go func() { defer wg.Done(); s.Passwords.Set(ctx, id, "$reset") }()
+			go func() { defer wg.Done(); s.Passwords.Replace(ctx, id, "$old", "$rehash") }()
+			wg.Wait()
+			// Whichever runs first, the reset must win: a rehash after it finds "$reset", not "$old".
+			if phc, _ := s.Passwords.Get(ctx, id); phc != "$reset" {
+				t.Fatalf("round %d: %q", round, phc)
+			}
 		}
 	})
 }

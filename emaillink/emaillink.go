@@ -1,22 +1,30 @@
-// Package emaillink signs people in, verifies and changes e-mail addresses with one-time links.
-// Possession of the mailbox is the factor.
+// Package emaillink signs people in and changes their e-mail address with one-time links, each
+// sent with a 6-digit short code. Possession of the mailbox is the factor.
 //
-// Redemption is never a GET. Corporate mail scanners fetch links before the person does, so the
-// link opens a page of the product that shows a button, and the button calls Redeem. The code
-// travels in the URL fragment, which never reaches a server log, a proxy or a Referer.
+// Redemption is never a GET. Mail scanners fetch links before the person does, so the link opens
+// a page of the product that calls Describe (which spends nothing) and shows a button; the button
+// calls Redeem. The short code covers what links cannot: rewriters that stop a link from opening
+// a mobile app, and mail read on another device.
+//
+// The code travels in the URL fragment, which keeps it out of the API's logs and Referer headers
+// but not out of link rewriters, which copy whole URLs. So nothing lives longer than 15 minutes.
 package emaillink
 
 import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/url"
-	"strings"
+	"slices"
+	"strconv"
 	"time"
 
 	yodauth "github.com/YodSoft/yod-auth"
@@ -26,6 +34,9 @@ import (
 	"github.com/YodSoft/yod-auth/store"
 )
 
+// MaxTTL is the longest a link or short code may live.
+const MaxTTL = 15 * time.Minute
+
 // Config tunes the flow. Zero values take the defaults where one is given.
 type Config struct {
 	// RedeemURL is the product page that redeems links, e.g. https://app.example.com/auth/link.
@@ -33,17 +44,26 @@ type Config struct {
 	RedeemURL string
 	// Prefix of link codes, e.g. "exl". Required, and distinct from the session prefix.
 	Prefix string
-	// TTL per purpose. Defaults: 15 minutes, and 7 days for invites.
-	TTL map[yodauth.Purpose]time.Duration
-	// Limits. Defaults: 5 starts per e-mail per 15 minutes, 20 starts and 30 redemptions per IP
-	// per 15 minutes.
-	PerEmail, PerIP, RedeemPerIP store.Rule
+	// Routes are the names of the places a person may land after redemption ("home",
+	// "connect-assistant"). A route is a name the app maps to a screen, never a path or URL, so it
+	// can never become an open redirect. DefaultRoute is used when a request names none.
+	Routes       []string
+	DefaultRoute string
+	// TTL of links and short codes. Default and maximum: MaxTTL.
+	TTL time.Duration
+	// ShortCodeTries is how many wrong short codes kill a flow. Default 5.
+	ShortCodeTries int
+	// Limits. Defaults per 15 minutes: 5 starts per e-mail, 20 starts per IP, 30 redemptions and
+	// 60 descriptions per IP.
+	PerEmail, PerIP, RedeemPerIP, DescribePerIP store.Rule
 
 	Admission yodauth.Admission
 	Mailer    yodauth.Mailer
-	Events    yodauth.Events
-	Now       func() time.Time
-	Random    io.Reader
+	// OnSubjectCreated runs in the transaction that creates a subject. Optional.
+	OnSubjectCreated yodauth.SubjectCreated
+	Events           yodauth.Events
+	Now              func() time.Time
+	Random           io.Reader
 }
 
 // Flow runs e-mail links.
@@ -51,13 +71,14 @@ type Flow struct {
 	cfg      Config
 	store    store.Store
 	sessions *session.Manager
-	redeem   *url.URL
+	redeem   string
 }
 
-// New returns a Flow. The store must have Identities, Ephemeral and Limiter.
+// New returns a Flow. The store needs Tx, Identities, Ephemeral and Limiter; Passwords is used
+// when present.
 func New(s store.Store, sessions *session.Manager, cfg Config) (*Flow, error) {
-	if s.Identities == nil || s.Ephemeral == nil || s.Limiter == nil {
-		return nil, errors.New("emaillink: store needs Identities, Ephemeral and Limiter")
+	if s.Tx == nil || s.Identities == nil || s.Ephemeral == nil || s.Limiter == nil {
+		return nil, errors.New("emaillink: store needs Tx, Identities, Ephemeral and Limiter")
 	}
 	if sessions == nil {
 		return nil, errors.New("emaillink: nil session manager")
@@ -72,19 +93,21 @@ func New(s store.Store, sessions *session.Manager, cfg Config) (*Flow, error) {
 	if cfg.Admission == nil || cfg.Mailer == nil {
 		return nil, errors.New("emaillink: Admission and Mailer are required")
 	}
-	ttl := map[yodauth.Purpose]time.Duration{
-		yodauth.PurposeSignIn:      15 * time.Minute,
-		yodauth.PurposeVerifyEmail: 15 * time.Minute,
-		yodauth.PurposeChangeEmail: 15 * time.Minute,
-		yodauth.PurposeInvite:      7 * 24 * time.Hour,
+	if cfg.DefaultRoute == "" {
+		return nil, errors.New("emaillink: DefaultRoute is required")
 	}
-	for p, d := range cfg.TTL {
-		if _, ok := ttl[p]; !ok || d <= 0 {
-			return nil, fmt.Errorf("emaillink: bad TTL for %q", p)
-		}
-		ttl[p] = d
+	if !slices.Contains(cfg.Routes, cfg.DefaultRoute) {
+		cfg.Routes = append(slices.Clone(cfg.Routes), cfg.DefaultRoute)
 	}
-	cfg.TTL = ttl
+	if cfg.TTL == 0 {
+		cfg.TTL = MaxTTL
+	}
+	if cfg.TTL < 0 || cfg.TTL > MaxTTL {
+		return nil, fmt.Errorf("emaillink: TTL must be at most %v", MaxTTL)
+	}
+	if cfg.ShortCodeTries == 0 {
+		cfg.ShortCodeTries = 5
+	}
 	def := func(r *store.Rule, d store.Rule) {
 		if r.Limit == 0 {
 			*r = d
@@ -93,6 +116,7 @@ func New(s store.Store, sessions *session.Manager, cfg Config) (*Flow, error) {
 	def(&cfg.PerEmail, store.Rule{Limit: 5, Window: 15 * time.Minute})
 	def(&cfg.PerIP, store.Rule{Limit: 20, Window: 15 * time.Minute})
 	def(&cfg.RedeemPerIP, store.Rule{Limit: 30, Window: 15 * time.Minute})
+	def(&cfg.DescribePerIP, store.Rule{Limit: 60, Window: 15 * time.Minute})
 	if cfg.Events == nil {
 		cfg.Events = yodauth.NoEvents
 	}
@@ -102,34 +126,37 @@ func New(s store.Store, sessions *session.Manager, cfg Config) (*Flow, error) {
 	if cfg.Random == nil {
 		cfg.Random = rand.Reader
 	}
-	return &Flow{cfg: cfg, store: s, sessions: sessions, redeem: u}, nil
+	return &Flow{cfg: cfg, store: s, sessions: sessions, redeem: u.String()}, nil
 }
 
-// StartRequest asks for a link.
-type StartRequest struct {
-	Email   string
-	Purpose yodauth.Purpose
-	// ContinuePath is where the product sends the person after redemption: a path on the app,
-	// returned by Redeem. It is checked to keep it from becoming an open redirect.
-	ContinuePath string
-	// Subject is the signed-in subject, required for verify_email and change_email.
-	Subject string
-	IP      string
-}
-
-// pending is what the Ephemeral store keeps under the code's hash.
+// pending is what Ephemeral keeps under the code's hash.
 type pending struct {
-	Email        string          `json:"e"`
-	Purpose      yodauth.Purpose `json:"p"`
-	ContinuePath string          `json:"c,omitempty"`
-	Subject      string          `json:"s,omitempty"`
+	Email     string          `json:"e"`
+	Purpose   yodauth.Purpose `json:"p"`
+	Route     string          `json:"r"`
+	Flow      string          `json:"f"`
+	Subject   string          `json:"s,omitempty"`
+	CreatedAt int64           `json:"t"` // unix nanoseconds, compared with the address's last redemption
+	Admitted  bool            `json:"a"`
 }
 
-func key(hash []byte) string { return "emaillink:" + hex.EncodeToString(hash) }
+// flow is what Ephemeral keeps under the flow id: where the code is, and the short code's hash.
+type flow struct {
+	CodeKey string `json:"k"`
+	Short   []byte `json:"h"`
+}
 
-func limitKey(kind, v string) string {
-	h := sha256.Sum256([]byte(v)) // keeps raw addresses out of limiter keys, which may be logged
-	return "emaillink:" + kind + ":" + hex.EncodeToString(h[:16])
+func codeKey(hash []byte) string   { return "emaillink:code:" + hex.EncodeToString(hash) }
+func flowKey(id string) string     { return "emaillink:flow:" + id }
+func triesKey(id string) string    { return "emaillink:tries:" + id }
+func doneKey(email string) string  { return "emaillink:done:" + digest(email) }
+func limitKey(k, v string) string  { return "emaillink:" + k + ":" + digest(v) }
+func shortHash(f, c string) []byte { h := sha256.Sum256([]byte(f + ":" + c)); return h[:] }
+
+// digest keeps raw addresses out of keys, which may show up in a store's logs.
+func digest(v string) string {
+	h := sha256.Sum256([]byte(v))
+	return hex.EncodeToString(h[:16])
 }
 
 func (f *Flow) allow(ctx context.Context, k string, r store.Rule) error {
@@ -143,202 +170,438 @@ func (f *Flow) allow(ctx context.Context, k string, r store.Rule) error {
 	return nil
 }
 
-// Start sends a link. For sign_in and invite it answers the same whether or not the address is
-// known or admitted, so it cannot be used to enumerate accounts; a refusal shows only in Events.
-func (f *Flow) Start(ctx context.Context, req StartRequest) error {
+func (f *Flow) route(r string) (string, error) {
+	if r == "" {
+		return f.cfg.DefaultRoute, nil
+	}
+	if !slices.Contains(f.cfg.Routes, r) {
+		return "", yodauth.Invalid("unknown route")
+	}
+	return r, nil
+}
+
+// shortCode draws six uniform decimal digits.
+func (f *Flow) shortCode() (string, error) {
+	var b [4]byte
+	for {
+		if _, err := io.ReadFull(f.cfg.Random, b[:]); err != nil {
+			return "", err
+		}
+		// Rejecting the top of the range keeps every code equally likely.
+		if v := binary.BigEndian.Uint32(b[:]); v < 4_294_000_000 {
+			return fmt.Sprintf("%06d", v%1_000_000), nil
+		}
+	}
+}
+
+// StartRequest asks for a sign-in link.
+type StartRequest struct {
+	Email string
+	Route string
+	IP    string
+}
+
+// Start sends a sign-in link and returns the flow id the short code is redeemed against. It
+// answers the same, doing the same work, whether or not the address is known or admitted; the
+// only difference is whether the mail is queued, and a refusal shows only in Events.
+func (f *Flow) Start(ctx context.Context, req StartRequest) (string, error) {
 	email, err := yodauth.NormalizeEmail(req.Email)
 	if err != nil {
-		return err
+		return "", err
 	}
-	if err := CheckContinuePath(req.ContinuePath); err != nil {
-		return err
+	route, err := f.route(req.Route)
+	if err != nil {
+		return "", err
 	}
-	ttl, ok := f.cfg.TTL[req.Purpose]
-	if !ok {
-		return yodauth.Invalid("unknown purpose")
+	if err := f.limits(ctx, req.IP, email); err != nil {
+		return "", err
 	}
-	needsSubject := req.Purpose == yodauth.PurposeVerifyEmail || req.Purpose == yodauth.PurposeChangeEmail
-	if needsSubject != (req.Subject != "") {
-		return yodauth.Invalid("subject must be set exactly for verify_email and change_email")
-	}
-	if req.IP != "" {
-		if err := f.allow(ctx, limitKey("ip", req.IP), f.cfg.PerIP); err != nil {
-			return err
-		}
-	}
-	if err := f.allow(ctx, limitKey("email", email), f.cfg.PerEmail); err != nil {
-		return err
-	}
-
-	now := f.cfg.Now()
-	ev := yodauth.Event{At: now, Purpose: req.Purpose, Email: email, IP: req.IP, Method: yodauth.MethodEmailLink}
 	existing, err := f.store.Identities.ByEmail(ctx, email)
 	if err != nil {
-		return fmt.Errorf("emaillink: lookup: %w", err)
+		return "", fmt.Errorf("emaillink: lookup: %w", err)
 	}
-
-	switch req.Purpose {
-	case yodauth.PurposeSignIn, yodauth.PurposeInvite:
-		refused := existing != nil && existing.Disabled()
-		if !refused {
-			d, err := f.cfg.Admission.MaySignIn(ctx, yodauth.AdmissionRequest{
-				Method: yodauth.MethodEmailLink, Purpose: req.Purpose, Email: email, Subject: existing, Stage: yodauth.StageStart,
-			})
-			if err != nil {
-				return fmt.Errorf("emaillink: admission: %w", err)
-			}
-			refused = d == yodauth.Deny
-		}
-		if refused {
-			ev.Type = yodauth.EventLinkRefused
-			if existing != nil {
-				ev.Subject = existing.ID
-			}
-			f.cfg.Events.Emit(ctx, ev)
-			return nil
-		}
-		if existing != nil {
-			req.Subject = existing.ID
-		}
-	case yodauth.PurposeVerifyEmail:
-		s, err := f.store.Identities.ByID(ctx, req.Subject)
+	admitted := existing == nil || !existing.Disabled()
+	if admitted {
+		d, err := f.cfg.Admission.MaySignIn(ctx, yodauth.AdmissionRequest{
+			Method: yodauth.MethodEmailLink, Purpose: yodauth.PurposeSignIn, Stage: yodauth.StageStart,
+			Email: email, Subject: existing,
+		})
 		if err != nil {
-			return fmt.Errorf("emaillink: lookup: %w", err)
+			return "", fmt.Errorf("emaillink: admission: %w", err)
 		}
-		if s == nil || s.Disabled() || s.Email != email {
-			return yodauth.Invalid("verify_email is for the subject's current address")
-		}
-	case yodauth.PurposeChangeEmail:
-		// A taken address gets no link but the same answer: telling the caller would turn this
-		// into an enumeration oracle for signed-in users.
-		if existing != nil {
-			ev.Type, ev.Subject = yodauth.EventLinkRefused, req.Subject
-			f.cfg.Events.Emit(ctx, ev)
-			return nil
-		}
+		admitted = d == yodauth.Allow
 	}
+	subject := ""
+	if existing != nil {
+		subject = existing.ID
+	}
+	return f.issue(ctx, pending{Email: email, Purpose: yodauth.PurposeSignIn, Route: route, Admitted: admitted}, subject, req.IP, "")
+}
 
+// ChangeRequest asks to move a signed-in subject to a new address. The caller has already
+// checked that the sign-in is recent.
+type ChangeRequest struct {
+	Subject  string
+	NewEmail string
+	Route    string
+	IP       string
+}
+
+// StartChange sends a link to the new address and a notice to the old one. A taken address gets
+// the same answer and no link, so signed-in callers cannot probe which addresses exist.
+func (f *Flow) StartChange(ctx context.Context, req ChangeRequest) (string, error) {
+	email, err := yodauth.NormalizeEmail(req.NewEmail)
+	if err != nil {
+		return "", err
+	}
+	route, err := f.route(req.Route)
+	if err != nil {
+		return "", err
+	}
+	if err := f.limits(ctx, req.IP, email); err != nil {
+		return "", err
+	}
+	s, err := f.liveSubject(ctx, req.Subject)
+	if err != nil {
+		return "", err
+	}
+	if s.Email == email {
+		return "", yodauth.Invalid("new address equals the current one")
+	}
+	taken, err := f.store.Identities.ByEmail(ctx, email)
+	if err != nil {
+		return "", fmt.Errorf("emaillink: lookup: %w", err)
+	}
+	return f.issue(ctx, pending{Email: email, Purpose: yodauth.PurposeChangeEmail, Route: route, Subject: s.ID, Admitted: taken == nil}, s.ID, req.IP, s.Email)
+}
+
+func (f *Flow) limits(ctx context.Context, ip, email string) error {
+	if ip == "" {
+		return yodauth.ErrUnavailable
+	}
+	if err := f.allow(ctx, limitKey("start-ip", ip), f.cfg.PerIP); err != nil {
+		return err
+	}
+	return f.allow(ctx, limitKey("start-email", email), f.cfg.PerEmail)
+}
+
+// issue stores a link and its short code and, when p is admitted, queues the mail. Refused
+// requests do the same work up to the queue.
+func (f *Flow) issue(ctx context.Context, p pending, subject, ip, oldEmail string) (string, error) {
+	now := f.cfg.Now()
 	code, hash, err := token.New(f.cfg.Prefix, f.cfg.Random)
 	if err != nil {
-		return err
+		return "", err
 	}
-	val, err := json.Marshal(pending{Email: email, Purpose: req.Purpose, ContinuePath: req.ContinuePath, Subject: req.Subject})
+	short, err := f.shortCode()
 	if err != nil {
-		return err
+		return "", err
 	}
-	if err := f.store.Ephemeral.Set(ctx, key(hash), val, ttl); err != nil {
-		return fmt.Errorf("emaillink: store: %w", err)
+	var id [16]byte
+	if _, err := io.ReadFull(f.cfg.Random, id[:]); err != nil {
+		return "", err
 	}
-	u := *f.redeem
-	u.Fragment = ""
-	link := u.String() + "#code=" + code
-	ev.Subject = req.Subject
-	if err := f.cfg.Mailer.SendLink(ctx, yodauth.LinkMail{To: email, URL: link, Purpose: req.Purpose, ExpiresAt: now.Add(ttl), SubjectID: req.Subject}); err != nil {
+	p.Flow, p.CreatedAt = base64.RawURLEncoding.EncodeToString(id[:]), now.UnixNano()
+	pv, err := json.Marshal(p)
+	if err != nil {
+		return "", err
+	}
+	fv, err := json.Marshal(flow{CodeKey: codeKey(hash), Short: shortHash(p.Flow, short)})
+	if err != nil {
+		return "", err
+	}
+	if err := f.store.Ephemeral.Set(ctx, codeKey(hash), pv, f.cfg.TTL); err != nil {
+		return "", fmt.Errorf("emaillink: store: %w", err)
+	}
+	if err := f.store.Ephemeral.Set(ctx, flowKey(p.Flow), fv, f.cfg.TTL); err != nil {
+		return "", fmt.Errorf("emaillink: store: %w", err)
+	}
+	ev := yodauth.Event{At: now, Purpose: p.Purpose, Email: p.Email, IP: ip, Subject: subject, Method: yodauth.MethodEmailLink}
+	if !p.Admitted {
+		ev.Type = yodauth.EventLinkRefused
+		f.cfg.Events.Emit(ctx, ev)
+		return p.Flow, nil
+	}
+	mail := yodauth.LinkMail{
+		Kind: yodauth.MailLink, Purpose: p.Purpose, To: p.Email, URL: f.redeem + "#code=" + code,
+		ShortCode: short, ExpiresAt: now.Add(f.cfg.TTL), SubjectID: subject, Route: p.Route,
+	}
+	if err := f.cfg.Mailer.Enqueue(ctx, mail); err != nil {
 		// The caller gets the same answer as for a refused address; the failure is for operators.
 		ev.Type, ev.Err = yodauth.EventLinkMailFailed, err
 		f.cfg.Events.Emit(ctx, ev)
-		return nil
+		return p.Flow, nil
 	}
-	ev.Type = yodauth.EventLinkSent
+	if oldEmail != "" {
+		notice := yodauth.LinkMail{
+			Kind: yodauth.MailChangeNotice, Purpose: p.Purpose, To: oldEmail, SubjectID: subject,
+			NewEmailMasked: yodauth.MaskEmail(p.Email),
+		}
+		if err := f.cfg.Mailer.Enqueue(ctx, notice); err != nil {
+			f.cfg.Events.Emit(ctx, yodauth.Event{Type: yodauth.EventLinkMailFailed, At: now, Purpose: p.Purpose, Subject: subject, Err: err})
+		}
+	}
+	ev.Type = yodauth.EventLinkQueued
 	f.cfg.Events.Emit(ctx, ev)
-	return nil
+	return p.Flow, nil
 }
 
-// RedeemRequest redeems a code.
+// Description is what a redemption page may show before the person presses the button.
+type Description struct {
+	Purpose     yodauth.Purpose
+	EmailMasked string
+	Route       string
+}
+
+// Describe reads a link without spending it.
+func (f *Flow) Describe(ctx context.Context, code, ip string) (Description, error) {
+	if ip == "" {
+		return Description{}, yodauth.ErrUnavailable
+	}
+	if err := f.allow(ctx, limitKey("describe-ip", ip), f.cfg.DescribePerIP); err != nil {
+		return Description{}, err
+	}
+	if !token.Has(code, f.cfg.Prefix) {
+		return Description{}, yodauth.ErrLinkGone
+	}
+	raw, ok, err := f.store.Ephemeral.Get(ctx, codeKey(token.Hash(code)))
+	if err != nil {
+		return Description{}, fmt.Errorf("emaillink: get: %w", err)
+	}
+	if !ok {
+		return Description{}, yodauth.ErrLinkGone
+	}
+	p, err := decode(raw)
+	if err != nil {
+		return Description{}, err
+	}
+	if err := f.alive(ctx, p); err != nil {
+		return Description{}, err
+	}
+	return Description{Purpose: p.Purpose, EmailMasked: yodauth.MaskEmail(p.Email), Route: p.Route}, nil
+}
+
+// RedeemRequest redeems a link's code.
 type RedeemRequest struct {
 	Code      string
 	IP        string
 	UserAgent string
-	// Subject is the signed-in subject, if any. change_email links redeem only for the subject
-	// that asked for them.
+	// Transport decides the lifetime of the session a sign-in issues.
+	Transport store.Transport
+	// Subject is the signed-in subject, if any. change_email redeems only for the subject that
+	// asked.
 	Subject string
 }
 
-// Result is a redeemed link. Session is set for sign_in and invite.
+// ShortCodeRequest redeems a short code against the flow it was sent for.
+type ShortCodeRequest struct {
+	FlowID    string
+	ShortCode string
+	IP        string
+	UserAgent string
+	Transport store.Transport
+	Subject   string
+}
+
+// Result is a redeemed link. Session is set for sign_in.
 type Result struct {
-	Purpose      yodauth.Purpose
-	Subject      yodauth.Subject
-	Created      bool // the subject was created by this redemption
-	ContinuePath string
-	Session      *session.Issued
+	Purpose yodauth.Purpose
+	Subject yodauth.Subject
+	Created bool // the subject was created by this redemption
+	Route   string
+	Session *session.Issued
 }
 
 // Redeem consumes a code. An unknown, used or expired code is ErrLinkGone, one answer for all
 // three, so the caller learns nothing about which.
 func (f *Flow) Redeem(ctx context.Context, req RedeemRequest) (Result, error) {
-	if req.IP != "" {
-		if err := f.allow(ctx, limitKey("redeem-ip", req.IP), f.cfg.RedeemPerIP); err != nil {
-			return Result{}, err
-		}
+	if req.IP == "" {
+		return Result{}, yodauth.ErrUnavailable
+	}
+	if err := f.allow(ctx, limitKey("redeem-ip", req.IP), f.cfg.RedeemPerIP); err != nil {
+		return Result{}, err
 	}
 	if !token.Has(req.Code, f.cfg.Prefix) {
 		return Result{}, yodauth.ErrLinkGone
 	}
-	raw, ok, err := f.store.Ephemeral.Take(ctx, key(token.Hash(req.Code)))
+	raw, ok, err := f.store.Ephemeral.Take(ctx, codeKey(token.Hash(req.Code)))
 	if err != nil {
 		return Result{}, fmt.Errorf("emaillink: take: %w", err)
 	}
 	if !ok {
 		return Result{}, yodauth.ErrLinkGone
 	}
+	p, err := decode(raw)
+	if err != nil {
+		return Result{}, err
+	}
+	// The link and its short code are one secret. Spending the code already makes the short code
+	// useless (it resolves to this code's key); dropping the flow too keeps nothing behind.
+	if _, _, err := f.store.Ephemeral.Take(ctx, flowKey(p.Flow)); err != nil {
+		return Result{}, fmt.Errorf("emaillink: take: %w", err)
+	}
+	return f.finish(ctx, p, req.Subject, req.IP, req.UserAgent, req.Transport)
+}
+
+// RedeemShortCode consumes a short code. It works only with the flow id of the Start that sent
+// it, and ShortCodeTries wrong guesses kill the flow.
+func (f *Flow) RedeemShortCode(ctx context.Context, req ShortCodeRequest) (Result, error) {
+	if req.IP == "" {
+		return Result{}, yodauth.ErrUnavailable
+	}
+	if err := f.allow(ctx, limitKey("redeem-ip", req.IP), f.cfg.RedeemPerIP); err != nil {
+		return Result{}, err
+	}
+	if req.FlowID == "" || len(req.FlowID) > 64 {
+		return Result{}, yodauth.ErrLinkGone
+	}
+	n, err := f.store.Ephemeral.Incr(ctx, triesKey(req.FlowID), f.cfg.TTL)
+	if err != nil {
+		return Result{}, fmt.Errorf("emaillink: count: %w", err)
+	}
+	if n > int64(f.cfg.ShortCodeTries) {
+		// Guesses racing the one that killed the flow may still find it; the counter stops them.
+		return Result{}, f.kill(ctx, req.FlowID, req.IP)
+	}
+	raw, ok, err := f.store.Ephemeral.Get(ctx, flowKey(req.FlowID))
+	if err != nil {
+		return Result{}, fmt.Errorf("emaillink: get: %w", err)
+	}
+	if !ok {
+		return Result{}, yodauth.ErrLinkGone
+	}
+	var fl flow
+	if err := json.Unmarshal(raw, &fl); err != nil {
+		return Result{}, fmt.Errorf("emaillink: corrupt flow: %w", err)
+	}
+	if subtle.ConstantTimeCompare(fl.Short, shortHash(req.FlowID, req.ShortCode)) != 1 {
+		if n == int64(f.cfg.ShortCodeTries) {
+			return Result{}, f.kill(ctx, req.FlowID, req.IP)
+		}
+		return Result{}, yodauth.ErrLinkGone
+	}
+	if _, ok, err := f.store.Ephemeral.Take(ctx, flowKey(req.FlowID)); err != nil || !ok {
+		// Spent concurrently by the link or another correct guess.
+		return Result{}, errors.Join(yodauth.ErrLinkGone, err)
+	}
+	raw, ok, err = f.store.Ephemeral.Take(ctx, fl.CodeKey)
+	if err != nil {
+		return Result{}, fmt.Errorf("emaillink: take: %w", err)
+	}
+	if !ok {
+		return Result{}, yodauth.ErrLinkGone
+	}
+	p, err := decode(raw)
+	if err != nil {
+		return Result{}, err
+	}
+	return f.finish(ctx, p, req.Subject, req.IP, req.UserAgent, req.Transport)
+}
+
+// kill ends a flow after too many wrong short codes; the link it was sent with dies too.
+func (f *Flow) kill(ctx context.Context, flowID, ip string) error {
+	raw, ok, err := f.store.Ephemeral.Take(ctx, flowKey(flowID))
+	if err != nil {
+		return fmt.Errorf("emaillink: take: %w", err)
+	}
+	if ok {
+		var fl flow
+		if json.Unmarshal(raw, &fl) == nil {
+			if _, _, err := f.store.Ephemeral.Take(ctx, fl.CodeKey); err != nil {
+				return fmt.Errorf("emaillink: take: %w", err)
+			}
+		}
+		f.cfg.Events.Emit(ctx, yodauth.Event{Type: yodauth.EventShortCodeExhausted, At: f.cfg.Now(), IP: ip, Method: yodauth.MethodEmailLink})
+	}
+	return yodauth.ErrLinkGone
+}
+
+func decode(raw []byte) (pending, error) {
 	var p pending
 	if err := json.Unmarshal(raw, &p); err != nil {
-		return Result{}, fmt.Errorf("emaillink: corrupt pending link: %w", err)
+		return pending{}, fmt.Errorf("emaillink: corrupt pending link: %w", err)
+	}
+	return p, nil
+}
+
+// alive refuses links older than the last redemption for their address: redeeming one link kills
+// every other link still in that inbox.
+func (f *Flow) alive(ctx context.Context, p pending) error {
+	raw, ok, err := f.store.Ephemeral.Get(ctx, doneKey(p.Email))
+	if err != nil {
+		return fmt.Errorf("emaillink: get: %w", err)
+	}
+	if ok {
+		done, err := strconv.ParseInt(string(raw), 10, 64)
+		if err == nil && p.CreatedAt <= done {
+			return yodauth.ErrLinkGone
+		}
+	}
+	return nil
+}
+
+func (f *Flow) finish(ctx context.Context, p pending, caller, ip, ua string, transport store.Transport) (Result, error) {
+	if err := f.alive(ctx, p); err != nil {
+		return Result{}, err
+	}
+	if !p.Admitted {
+		// A refused start stores a pending link only so it costs the same; the code never left
+		// the server, so reaching here means something is wrong. Say nothing more than "gone".
+		return Result{}, yodauth.ErrLinkGone
 	}
 	now := f.cfg.Now()
-	res := Result{Purpose: p.Purpose, ContinuePath: p.ContinuePath}
-
+	res := Result{Purpose: p.Purpose, Route: p.Route}
+	var err error
 	switch p.Purpose {
-	case yodauth.PurposeSignIn, yodauth.PurposeInvite:
-		s, created, err := f.signIn(ctx, p, now)
-		if err != nil {
-			return Result{}, err
+	case yodauth.PurposeSignIn:
+		if transport == "" {
+			transport = store.TransportBearer
 		}
-		is, err := f.sessions.Issue(ctx, session.IssueRequest{Subject: s.ID, Method: yodauth.MethodEmailLink, UserAgent: req.UserAgent, IP: req.IP})
-		if err != nil {
-			return Result{}, err
-		}
-		res.Subject, res.Created, res.Session = s, created, &is
-
-	case yodauth.PurposeVerifyEmail:
-		s, err := f.liveSubject(ctx, p.Subject)
-		if err != nil {
-			return Result{}, err
-		}
-		if s.Email != p.Email {
-			// The address changed after the link was sent; verifying it would verify the wrong one.
-			return Result{}, yodauth.ErrLinkGone
-		}
-		if err := f.store.Identities.SetEmailVerified(ctx, s.ID, now); err != nil {
-			return Result{}, fmt.Errorf("emaillink: verify: %w", err)
-		}
-		s.EmailVerifiedAt = now
-		res.Subject = s
-		f.cfg.Events.Emit(ctx, yodauth.Event{Type: yodauth.EventEmailVerified, At: now, Subject: s.ID, Email: p.Email, IP: req.IP})
-
-	case yodauth.PurposeChangeEmail:
-		if req.Subject != p.Subject {
-			// Opened by someone else: consumed anyway, so a forwarded link is dead for everyone.
-			return Result{}, yodauth.ErrLinkGone
-		}
-		s, err := f.liveSubject(ctx, p.Subject)
-		if err != nil {
-			return Result{}, err
-		}
-		if err := f.store.Identities.SetEmail(ctx, s.ID, p.Email, now); err != nil {
-			if errors.Is(err, store.ErrExists) {
-				return Result{}, yodauth.ErrExists
+		err = f.store.Tx.InTx(ctx, func(ctx context.Context) error {
+			s, created, err := f.signIn(ctx, p, now)
+			if err != nil {
+				return err
 			}
-			return Result{}, fmt.Errorf("emaillink: change: %w", err)
+			is, err := f.sessions.Issue(ctx, session.IssueRequest{Subject: s.ID, Method: yodauth.MethodEmailLink, Transport: transport, UserAgent: ua, IP: ip})
+			if err != nil {
+				return err
+			}
+			res.Subject, res.Created, res.Session = s, created, &is
+			return nil
+		})
+	case yodauth.PurposeChangeEmail:
+		if caller != p.Subject {
+			// Opened by someone else: spent anyway, so a forwarded link is dead for everyone.
+			return Result{}, yodauth.ErrLinkGone
 		}
-		s.Email, s.EmailVerifiedAt = p.Email, now
-		res.Subject = s
-		f.cfg.Events.Emit(ctx, yodauth.Event{Type: yodauth.EventEmailChanged, At: now, Subject: s.ID, Email: p.Email, IP: req.IP})
-
+		err = f.store.Tx.InTx(ctx, func(ctx context.Context) error {
+			s, err := f.liveSubject(ctx, p.Subject)
+			if err != nil {
+				return err
+			}
+			if err := f.store.Identities.SetEmail(ctx, s.ID, p.Email, now); err != nil {
+				if errors.Is(err, store.ErrExists) {
+					return yodauth.ErrExists
+				}
+				return fmt.Errorf("emaillink: change: %w", err)
+			}
+			s.Email, s.EmailVerifiedAt = p.Email, now
+			res.Subject = s
+			return nil
+		})
+		if err == nil {
+			f.cfg.Events.Emit(ctx, yodauth.Event{Type: yodauth.EventEmailChanged, At: now, Subject: p.Subject, Email: p.Email, IP: ip})
+		}
 	default:
 		return Result{}, fmt.Errorf("emaillink: pending link with unknown purpose %q", p.Purpose)
 	}
-	f.cfg.Events.Emit(ctx, yodauth.Event{Type: yodauth.EventLinkRedeemed, At: now, Subject: res.Subject.ID, Purpose: p.Purpose, Email: p.Email, IP: req.IP, Method: yodauth.MethodEmailLink})
+	if err != nil {
+		return Result{}, err
+	}
+	if err := f.store.Ephemeral.Set(ctx, doneKey(p.Email), []byte(strconv.FormatInt(now.UnixNano(), 10)), f.cfg.TTL); err != nil {
+		return Result{}, fmt.Errorf("emaillink: store: %w", err)
+	}
+	f.cfg.Events.Emit(ctx, yodauth.Event{Type: yodauth.EventLinkRedeemed, At: now, Subject: res.Subject.ID, Purpose: p.Purpose, Email: p.Email, IP: ip, Method: yodauth.MethodEmailLink})
 	return res, nil
 }
 
@@ -356,8 +619,8 @@ func (f *Flow) liveSubject(ctx context.Context, id string) (yodauth.Subject, err
 	return *s, nil
 }
 
-// signIn resolves or creates the subject for a sign-in link, asking Admission again: the answer
-// may have changed since the link was sent.
+// signIn resolves or creates the subject for a sign-in link, inside the caller's transaction,
+// asking Admission again: the answer may have changed since the link was sent.
 func (f *Flow) signIn(ctx context.Context, p pending, now time.Time) (yodauth.Subject, bool, error) {
 	existing, err := f.store.Identities.ByEmail(ctx, p.Email)
 	if err != nil {
@@ -367,7 +630,7 @@ func (f *Flow) signIn(ctx context.Context, p pending, now time.Time) (yodauth.Su
 		return yodauth.Subject{}, false, yodauth.ErrDisabled
 	}
 	d, err := f.cfg.Admission.MaySignIn(ctx, yodauth.AdmissionRequest{
-		Method: yodauth.MethodEmailLink, Purpose: p.Purpose, Email: p.Email, Subject: existing, Stage: yodauth.StageRedeem,
+		Method: yodauth.MethodEmailLink, Purpose: p.Purpose, Stage: yodauth.StageRedeem, Email: p.Email, Subject: existing,
 	})
 	if err != nil {
 		return yodauth.Subject{}, false, fmt.Errorf("emaillink: admission: %w", err)
@@ -377,8 +640,8 @@ func (f *Flow) signIn(ctx context.Context, p pending, now time.Time) (yodauth.Su
 	}
 	if existing != nil {
 		if !existing.EmailVerified() {
-			if err := f.store.Identities.SetEmailVerified(ctx, existing.ID, now); err != nil {
-				return yodauth.Subject{}, false, fmt.Errorf("emaillink: verify: %w", err)
+			if err := f.claim(ctx, existing.ID, p.Email, now); err != nil {
+				return yodauth.Subject{}, false, err
 			}
 			existing.EmailVerifiedAt = now
 		}
@@ -389,39 +652,38 @@ func (f *Flow) signIn(ctx context.Context, p pending, now time.Time) (yodauth.Su
 		return yodauth.Subject{}, false, err
 	}
 	s, err := f.store.Identities.Create(ctx, yodauth.NewSubject{ID: id, Email: p.Email, EmailVerifiedAt: now, CreatedAt: now})
-	if errors.Is(err, store.ErrExists) {
-		// Two links for one new address redeemed at once: the other won; sign in as that subject.
-		got, lerr := f.store.Identities.ByEmail(ctx, p.Email)
-		if lerr != nil || got == nil {
-			return yodauth.Subject{}, false, fmt.Errorf("emaillink: create: %w", err)
-		}
-		return *got, false, nil
-	}
 	if err != nil {
+		if errors.Is(err, store.ErrExists) {
+			// Two links for one new address redeemed at once; the other won. Failing is safer
+			// than signing in to a subject this transaction cannot see committed.
+			return yodauth.Subject{}, false, yodauth.ErrLinkGone
+		}
 		return yodauth.Subject{}, false, fmt.Errorf("emaillink: create: %w", err)
+	}
+	if f.cfg.OnSubjectCreated != nil {
+		if err := f.cfg.OnSubjectCreated(ctx, s); err != nil {
+			return yodauth.Subject{}, false, err
+		}
 	}
 	f.cfg.Events.Emit(ctx, yodauth.Event{Type: yodauth.EventSubjectCreated, At: now, Subject: s.ID, Email: p.Email, Method: yodauth.MethodEmailLink})
 	return s, true, nil
 }
 
-// CheckContinuePath accepts "" or an absolute path on the app's own origin. Anything a browser
-// could read as another origin ("//host", "/\host", a scheme) is refused.
-func CheckContinuePath(p string) error {
-	if p == "" {
-		return nil
-	}
-	bad := yodauth.Invalid("continue path must be a path on the app")
-	if len(p) > 2048 || p[0] != '/' || strings.HasPrefix(p, "//") || strings.ContainsAny(p, "\\\x00\r\n\t") {
-		return bad
-	}
-	for _, c := range p {
-		if c < 0x20 || c == 0x7f {
-			return bad
+// claim is the first proof of an address on a subject that existed unverified. Whoever registered
+// the address first must not keep a way in, so the subject's password and external links go
+// before the address is marked verified.
+func (f *Flow) claim(ctx context.Context, subjectID, email string, now time.Time) error {
+	if f.store.Passwords != nil {
+		if err := f.store.Passwords.Delete(ctx, subjectID); err != nil {
+			return fmt.Errorf("emaillink: claim: %w", err)
 		}
 	}
-	u, err := url.Parse(p)
-	if err != nil || u.Scheme != "" || u.Host != "" || u.User != nil || u.Opaque != "" {
-		return bad
+	if err := f.store.Identities.UnlinkAllExternal(ctx, subjectID); err != nil {
+		return fmt.Errorf("emaillink: claim: %w", err)
 	}
+	if err := f.store.Identities.SetEmailVerified(ctx, subjectID, now); err != nil {
+		return fmt.Errorf("emaillink: claim: %w", err)
+	}
+	f.cfg.Events.Emit(ctx, yodauth.Event{Type: yodauth.EventEmailClaimed, At: now, Subject: subjectID, Email: email})
 	return nil
 }

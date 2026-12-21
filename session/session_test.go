@@ -33,7 +33,7 @@ var ctx = context.Background()
 
 func issue(t *testing.T, m *session.Manager, subject string) session.Issued {
 	t.Helper()
-	is, err := m.Issue(ctx, session.IssueRequest{Subject: subject, Method: yodauth.MethodEmailLink, UserAgent: "ua"})
+	is, err := m.Issue(ctx, session.IssueRequest{Subject: subject, Method: yodauth.MethodEmailLink, Transport: store.TransportBearer, UserAgent: "ua"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,10 +43,11 @@ func issue(t *testing.T, m *session.Manager, subject string) session.Issued {
 func TestIssueResolve(t *testing.T) {
 	m, s, c := setup(t, session.Config{})
 	is := issue(t, m, "sub-1")
-	p, err := m.Resolve(ctx, is.Token)
+	res, err := m.Resolve(ctx, is.Token)
 	if err != nil {
 		t.Fatal(err)
 	}
+	p := res.Principal
 	if p.Subject != "sub-1" || p.SessionID != is.Row.ID || p.Kind != yodauth.KindSession ||
 		p.Method != yodauth.MethodEmailLink || !p.AuthenticatedAt.Equal(c.Now()) {
 		t.Fatalf("principal %+v", p)
@@ -74,7 +75,7 @@ func TestResolveRejects(t *testing.T) {
 }
 
 func TestIdleTimeoutSlides(t *testing.T) {
-	m, _, c := setup(t, session.Config{IdleTimeout: 10 * time.Hour, TouchEvery: time.Hour, AbsoluteTimeout: 1000 * time.Hour})
+	m, _, c := setup(t, session.Config{Bearer: session.Lifetime{Idle: 10 * time.Hour, Absolute: 1000 * time.Hour}})
 	is := issue(t, m, "sub-1")
 	// Used every 9 hours, the session outlives several idle windows.
 	for range 5 {
@@ -93,21 +94,26 @@ func TestTouchIsThrottled(t *testing.T) {
 	m, s, c := setup(t, session.Config{TouchEvery: time.Hour})
 	is := issue(t, m, "sub-1")
 	c.Advance(59 * time.Minute)
-	m.Resolve(ctx, is.Token)
+	if r, _ := m.Resolve(ctx, is.Token); r.Touched {
+		t.Fatal("reported a touch before TouchEvery")
+	}
 	row, _ := s.Sessions.ByHash(ctx, is.Row.Hash)
 	if !row.LastSeenAt.Equal(is.Row.LastSeenAt) {
 		t.Fatal("touched before TouchEvery")
 	}
 	c.Advance(time.Minute)
-	m.Resolve(ctx, is.Token)
+	r, _ := m.Resolve(ctx, is.Token)
 	row, _ = s.Sessions.ByHash(ctx, is.Row.Hash)
-	if !row.LastSeenAt.Equal(c.Now()) {
+	if !row.LastSeenAt.Equal(c.Now()) || !r.Touched || !r.Row.LastSeenAt.Equal(c.Now()) {
 		t.Fatal("not touched after TouchEvery")
+	}
+	if !m.ExpiresAt(r.Row).Equal(c.Now().Add(session.DefaultBearerLifetime.Idle)) {
+		t.Fatal("expiry does not follow the touch")
 	}
 }
 
 func TestAbsoluteTimeout(t *testing.T) {
-	m, s, c := setup(t, session.Config{IdleTimeout: 10 * time.Hour, AbsoluteTimeout: 24 * time.Hour})
+	m, s, c := setup(t, session.Config{Bearer: session.Lifetime{Idle: 10 * time.Hour, Absolute: 24 * time.Hour}})
 	is := issue(t, m, "sub-1")
 	for range 2 {
 		c.Advance(9 * time.Hour)
@@ -174,10 +180,29 @@ func TestRevoke(t *testing.T) {
 	}
 }
 
+func TestCookieSessionsAreShorter(t *testing.T) {
+	m, _, c := setup(t, session.Config{})
+	cookie, err := m.Issue(ctx, session.IssueRequest{Subject: "sub-1", Method: yodauth.MethodEmailLink, Transport: store.TransportCookie})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bearer := issue(t, m, "sub-1")
+	c.Advance(session.DefaultCookieLifetime.Idle)
+	if _, err := m.Resolve(ctx, cookie.Token); err == nil {
+		t.Fatal("cookie session outlived its idle limit")
+	}
+	if _, err := m.Resolve(ctx, bearer.Token); err != nil {
+		t.Fatal("bearer session ended with the cookie's limit")
+	}
+	if _, err := m.Issue(ctx, session.IssueRequest{Subject: "sub-1", Transport: "carrier-pigeon"}); err == nil {
+		t.Fatal("unknown transport accepted")
+	}
+}
+
 func TestRevokeAllExcept(t *testing.T) {
 	m, _, _ := setup(t, session.Config{})
 	a, b, c := issue(t, m, "sub-1"), issue(t, m, "sub-1"), issue(t, m, "sub-1")
-	n, err := m.RevokeAll(ctx, "sub-1", b.Row.ID)
+	n, err := m.RevokeAllExcept(ctx, "sub-1", b.Row.ID)
 	if err != nil || n != 2 {
 		t.Fatalf("RevokeAll = %d, %v", n, err)
 	}
@@ -189,8 +214,8 @@ func TestRevokeAllExcept(t *testing.T) {
 	if _, err := m.Resolve(ctx, b.Token); err != nil {
 		t.Fatal("kept session revoked")
 	}
-	if n, _ := m.RevokeAll(ctx, "sub-1", "not-mine"); n != 1 {
-		t.Fatal("an unknown except id must keep nothing")
+	if n, _ := m.RevokeAllExcept(ctx, "sub-1", ""); n != 1 {
+		t.Fatal("an empty except id must keep nothing")
 	}
 }
 
@@ -208,7 +233,8 @@ func TestNewValidates(t *testing.T) {
 	for _, cfg := range []session.Config{
 		{Prefix: ""},
 		{Prefix: "exs", MaxPerSubject: -1},
-		{Prefix: "exs", TouchEvery: 48 * time.Hour, IdleTimeout: 24 * time.Hour},
+		{Prefix: "exs", TouchEvery: 48 * time.Hour, Cookie: session.Lifetime{Idle: 24 * time.Hour, Absolute: 48 * time.Hour}},
+		{Prefix: "exs", Bearer: session.Lifetime{Idle: 48 * time.Hour, Absolute: 24 * time.Hour}},
 	} {
 		if _, err := session.New(s.Sessions, cfg); err == nil {
 			t.Errorf("accepted %+v", cfg)

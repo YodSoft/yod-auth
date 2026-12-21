@@ -23,8 +23,16 @@ export 'auth.pb.dart';
 abstract class AuthServiceBase extends $pb.GeneratedService {
   $async.Future<$2.StartEmailLinkResponse> startEmailLink(
       $pb.ServerContext ctx, $2.StartEmailLinkRequest request);
+  $async.Future<$2.DescribeEmailLinkResponse> describeEmailLink(
+      $pb.ServerContext ctx, $2.DescribeEmailLinkRequest request);
   $async.Future<$2.RedeemEmailLinkResponse> redeemEmailLink(
       $pb.ServerContext ctx, $2.RedeemEmailLinkRequest request);
+  $async.Future<$2.RedeemShortCodeResponse> redeemShortCode(
+      $pb.ServerContext ctx, $2.RedeemShortCodeRequest request);
+  $async.Future<$2.StartEmailChangeResponse> startEmailChange(
+      $pb.ServerContext ctx, $2.StartEmailChangeRequest request);
+  $async.Future<$2.ExchangeLegacyTokenResponse> exchangeLegacyToken(
+      $pb.ServerContext ctx, $2.ExchangeLegacyTokenRequest request);
   $async.Future<$2.GetSessionResponse> getSession(
       $pb.ServerContext ctx, $2.GetSessionRequest request);
   $async.Future<$2.ListSessionsResponse> listSessions(
@@ -33,13 +41,23 @@ abstract class AuthServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $2.RevokeSessionRequest request);
   $async.Future<$2.SignOutResponse> signOut(
       $pb.ServerContext ctx, $2.SignOutRequest request);
+  $async.Future<$2.SignOutEverywhereResponse> signOutEverywhere(
+      $pb.ServerContext ctx, $2.SignOutEverywhereRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'StartEmailLink':
         return $2.StartEmailLinkRequest();
+      case 'DescribeEmailLink':
+        return $2.DescribeEmailLinkRequest();
       case 'RedeemEmailLink':
         return $2.RedeemEmailLinkRequest();
+      case 'RedeemShortCode':
+        return $2.RedeemShortCodeRequest();
+      case 'StartEmailChange':
+        return $2.StartEmailChangeRequest();
+      case 'ExchangeLegacyToken':
+        return $2.ExchangeLegacyTokenRequest();
       case 'GetSession':
         return $2.GetSessionRequest();
       case 'ListSessions':
@@ -48,6 +66,8 @@ abstract class AuthServiceBase extends $pb.GeneratedService {
         return $2.RevokeSessionRequest();
       case 'SignOut':
         return $2.SignOutRequest();
+      case 'SignOutEverywhere':
+        return $2.SignOutEverywhereRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -58,8 +78,17 @@ abstract class AuthServiceBase extends $pb.GeneratedService {
     switch (methodName) {
       case 'StartEmailLink':
         return startEmailLink(ctx, request as $2.StartEmailLinkRequest);
+      case 'DescribeEmailLink':
+        return describeEmailLink(ctx, request as $2.DescribeEmailLinkRequest);
       case 'RedeemEmailLink':
         return redeemEmailLink(ctx, request as $2.RedeemEmailLinkRequest);
+      case 'RedeemShortCode':
+        return redeemShortCode(ctx, request as $2.RedeemShortCodeRequest);
+      case 'StartEmailChange':
+        return startEmailChange(ctx, request as $2.StartEmailChangeRequest);
+      case 'ExchangeLegacyToken':
+        return exchangeLegacyToken(
+            ctx, request as $2.ExchangeLegacyTokenRequest);
       case 'GetSession':
         return getSession(ctx, request as $2.GetSessionRequest);
       case 'ListSessions':
@@ -68,6 +97,8 @@ abstract class AuthServiceBase extends $pb.GeneratedService {
         return revokeSession(ctx, request as $2.RevokeSessionRequest);
       case 'SignOut':
         return signOut(ctx, request as $2.SignOutRequest);
+      case 'SignOutEverywhere':
+        return signOutEverywhere(ctx, request as $2.SignOutEverywhereRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

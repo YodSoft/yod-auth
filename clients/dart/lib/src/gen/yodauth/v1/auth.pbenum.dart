@@ -19,26 +19,20 @@ class LinkPurpose extends $pb.ProtobufEnum {
       LinkPurpose._(0, _omitEnumNames ? '' : 'LINK_PURPOSE_UNSPECIFIED');
   static const LinkPurpose LINK_PURPOSE_SIGN_IN =
       LinkPurpose._(1, _omitEnumNames ? '' : 'LINK_PURPOSE_SIGN_IN');
-  static const LinkPurpose LINK_PURPOSE_VERIFY_EMAIL =
-      LinkPurpose._(2, _omitEnumNames ? '' : 'LINK_PURPOSE_VERIFY_EMAIL');
   static const LinkPurpose LINK_PURPOSE_CHANGE_EMAIL =
-      LinkPurpose._(3, _omitEnumNames ? '' : 'LINK_PURPOSE_CHANGE_EMAIL');
-
-  /// Invitations are started by the product's own code, never through this service; the value
-  /// exists so a redeemed invite can say what it was.
-  static const LinkPurpose LINK_PURPOSE_INVITE =
-      LinkPurpose._(4, _omitEnumNames ? '' : 'LINK_PURPOSE_INVITE');
+      LinkPurpose._(2, _omitEnumNames ? '' : 'LINK_PURPOSE_CHANGE_EMAIL');
+  static const LinkPurpose LINK_PURPOSE_RESET_PASSWORD =
+      LinkPurpose._(3, _omitEnumNames ? '' : 'LINK_PURPOSE_RESET_PASSWORD');
 
   static const $core.List<LinkPurpose> values = <LinkPurpose>[
     LINK_PURPOSE_UNSPECIFIED,
     LINK_PURPOSE_SIGN_IN,
-    LINK_PURPOSE_VERIFY_EMAIL,
     LINK_PURPOSE_CHANGE_EMAIL,
-    LINK_PURPOSE_INVITE,
+    LINK_PURPOSE_RESET_PASSWORD,
   ];
 
   static final $core.List<LinkPurpose?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 4);
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
   static LinkPurpose? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -53,7 +47,7 @@ class Failure_Reason extends $pb.ProtobufEnum {
   static const Failure_Reason REASON_AMBIGUOUS_CREDENTIALS =
       Failure_Reason._(2, _omitEnumNames ? '' : 'REASON_AMBIGUOUS_CREDENTIALS');
 
-  /// The link is unknown, used or expired. Ask for a new one.
+  /// The link or short code is unknown, used or expired. Ask for a new one.
   static const Failure_Reason REASON_LINK_GONE =
       Failure_Reason._(3, _omitEnumNames ? '' : 'REASON_LINK_GONE');
   static const Failure_Reason REASON_NOT_ADMITTED =
@@ -71,6 +65,16 @@ class Failure_Reason extends $pb.ProtobufEnum {
   static const Failure_Reason REASON_NOT_FOUND =
       Failure_Reason._(10, _omitEnumNames ? '' : 'REASON_NOT_FOUND');
 
+  /// The action needs a recent sign-in. Sign in again, then retry.
+  static const Failure_Reason REASON_STALE_SIGN_IN =
+      Failure_Reason._(11, _omitEnumNames ? '' : 'REASON_STALE_SIGN_IN');
+
+  /// An assistant's token may not call this.
+  static const Failure_Reason REASON_ASSISTANT_REFUSED =
+      Failure_Reason._(12, _omitEnumNames ? '' : 'REASON_ASSISTANT_REFUSED');
+  static const Failure_Reason REASON_UNAVAILABLE =
+      Failure_Reason._(13, _omitEnumNames ? '' : 'REASON_UNAVAILABLE');
+
   static const $core.List<Failure_Reason> values = <Failure_Reason>[
     REASON_UNSPECIFIED,
     REASON_UNAUTHENTICATED,
@@ -83,10 +87,13 @@ class Failure_Reason extends $pb.ProtobufEnum {
     REASON_INVALID_ARGUMENT,
     REASON_EXISTS,
     REASON_NOT_FOUND,
+    REASON_STALE_SIGN_IN,
+    REASON_ASSISTANT_REFUSED,
+    REASON_UNAVAILABLE,
   ];
 
   static final $core.List<Failure_Reason?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 10);
+      $pb.ProtobufEnum.$_initByValueList(values, 13);
   static Failure_Reason? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

@@ -3,13 +3,13 @@
 package session
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
 	"slices"
+	"strings"
 	"time"
 
 	yodauth "github.com/YodSoft/yod-auth"
@@ -18,14 +18,25 @@ import (
 	"github.com/YodSoft/yod-auth/store"
 )
 
+// Lifetime bounds a session: it ends after Idle without use, or Absolute after sign-in.
+type Lifetime struct {
+	Idle     time.Duration
+	Absolute time.Duration
+}
+
+// Default lifetimes. A browser session is shorter: the device is more often shared and the token
+// rides every request to the host. Products handling sensitive personal data should go lower.
+var (
+	DefaultCookieLifetime = Lifetime{Idle: 7 * 24 * time.Hour, Absolute: 30 * 24 * time.Hour}
+	DefaultBearerLifetime = Lifetime{Idle: 30 * 24 * time.Hour, Absolute: 180 * 24 * time.Hour}
+)
+
 // Config tunes sessions. Zero values take the defaults.
 type Config struct {
 	// Prefix of session tokens, per product, e.g. "exs". Required.
 	Prefix string
-	// IdleTimeout ends a session unused for this long. Default 30 days.
-	IdleTimeout time.Duration
-	// AbsoluteTimeout ends a session this long after sign-in, used or not. Default 180 days.
-	AbsoluteTimeout time.Duration
+	// Cookie and Bearer are the lifetimes per transport.
+	Cookie, Bearer Lifetime
 	// TouchEvery bounds how often LastSeenAt is written, so a busy client does not write per
 	// request. Default 1 hour.
 	TouchEvery time.Duration
@@ -51,11 +62,11 @@ func New(s store.Sessions, cfg Config) (*Manager, error) {
 	if !token.ValidPrefix(cfg.Prefix) {
 		return nil, fmt.Errorf("session: invalid prefix %q", cfg.Prefix)
 	}
-	if cfg.IdleTimeout == 0 {
-		cfg.IdleTimeout = 30 * 24 * time.Hour
+	if cfg.Cookie == (Lifetime{}) {
+		cfg.Cookie = DefaultCookieLifetime
 	}
-	if cfg.AbsoluteTimeout == 0 {
-		cfg.AbsoluteTimeout = 180 * 24 * time.Hour
+	if cfg.Bearer == (Lifetime{}) {
+		cfg.Bearer = DefaultBearerLifetime
 	}
 	if cfg.TouchEvery == 0 {
 		cfg.TouchEvery = time.Hour
@@ -63,11 +74,16 @@ func New(s store.Sessions, cfg Config) (*Manager, error) {
 	if cfg.MaxPerSubject == 0 {
 		cfg.MaxPerSubject = 20
 	}
-	if cfg.IdleTimeout < 0 || cfg.AbsoluteTimeout < 0 || cfg.TouchEvery < 0 || cfg.MaxPerSubject < 1 {
-		return nil, errors.New("session: negative limit")
+	for _, l := range []Lifetime{cfg.Cookie, cfg.Bearer} {
+		if l.Idle <= 0 || l.Absolute < l.Idle {
+			return nil, errors.New("session: a lifetime needs 0 < Idle <= Absolute")
+		}
+		if cfg.TouchEvery >= l.Idle {
+			return nil, errors.New("session: TouchEvery must be shorter than every Idle")
+		}
 	}
-	if cfg.TouchEvery >= cfg.IdleTimeout {
-		return nil, errors.New("session: TouchEvery must be shorter than IdleTimeout")
+	if cfg.TouchEvery < 0 || cfg.MaxPerSubject < 1 {
+		return nil, errors.New("session: negative limit")
 	}
 	if cfg.Now == nil {
 		cfg.Now = time.Now
@@ -84,11 +100,29 @@ func New(s store.Sessions, cfg Config) (*Manager, error) {
 // Prefix is the token prefix this manager recognises.
 func (m *Manager) Prefix() string { return m.cfg.Prefix }
 
-// AbsoluteTimeout is the longest a session can live; cookies carrying one need not outlive it.
-func (m *Manager) AbsoluteTimeout() time.Duration { return m.cfg.AbsoluteTimeout }
-
 // Owns reports whether tok looks like one of this manager's tokens, without a lookup.
 func (m *Manager) Owns(tok string) bool { return token.Has(tok, m.cfg.Prefix) }
+
+func (m *Manager) lifetime(t store.Transport) Lifetime {
+	if t == store.TransportCookie {
+		return m.cfg.Cookie
+	}
+	return m.cfg.Bearer
+}
+
+// ExpiresAt is when the row ends if it is not used again.
+func (m *Manager) ExpiresAt(r store.SessionRow) time.Time {
+	l := m.lifetime(r.Transport)
+	idle, abs := r.LastSeenAt.Add(l.Idle), r.CreatedAt.Add(l.Absolute)
+	if idle.Before(abs) {
+		return idle
+	}
+	return abs
+}
+
+func (m *Manager) expired(r store.SessionRow, now time.Time) bool {
+	return !now.Before(m.ExpiresAt(r))
+}
 
 // Issued is a new session. Token is the secret: hand it to the client and forget it.
 type Issued struct {
@@ -100,12 +134,19 @@ type Issued struct {
 type IssueRequest struct {
 	Subject   string
 	Method    yodauth.Method
+	Transport store.Transport
 	UserAgent string
 	IP        string // for events only
+	// Unproven leaves AuthenticatedAt zero, so no step-up check passes on this session until
+	// the person signs in again. Used for sessions traded for a legacy provider's token.
+	Unproven bool
 }
 
 // Issue creates a session.
 func (m *Manager) Issue(ctx context.Context, req IssueRequest) (Issued, error) {
+	if req.Transport != store.TransportCookie && req.Transport != store.TransportBearer {
+		return Issued{}, fmt.Errorf("session: unknown transport %q", req.Transport)
+	}
 	now := m.cfg.Now()
 	tok, hash, err := token.New(m.cfg.Prefix, m.cfg.Random)
 	if err != nil {
@@ -119,8 +160,11 @@ func (m *Manager) Issue(ctx context.Context, req IssueRequest) (Issued, error) {
 		return Issued{}, err
 	}
 	row := store.SessionRow{
-		ID: id, Hash: hash, SubjectID: req.Subject, Method: req.Method,
+		ID: id, Hash: hash, SubjectID: req.Subject, Method: req.Method, Transport: req.Transport,
 		CreatedAt: now, AuthenticatedAt: now, LastSeenAt: now, UserAgent: truncate(req.UserAgent, 512),
+	}
+	if req.Unproven {
+		row.AuthenticatedAt = time.Time{}
 	}
 	if err := m.store.Insert(ctx, row); err != nil {
 		return Issued{}, fmt.Errorf("session: insert: %w", err)
@@ -129,7 +173,7 @@ func (m *Manager) Issue(ctx context.Context, req IssueRequest) (Issued, error) {
 	return Issued{Token: tok, Row: row}, nil
 }
 
-// evict makes room for one more session under the cap, oldest LastSeenAt first. Expired rows go
+// evict makes room for one more session under the cap, least recently used first. Expired rows go
 // regardless of the cap, which keeps the list a subject sees honest.
 func (m *Manager) evict(ctx context.Context, subject string) error {
 	rows, err := m.store.ListFor(ctx, subject)
@@ -140,7 +184,7 @@ func (m *Manager) evict(ctx context.Context, subject string) error {
 	live := rows[:0]
 	for _, r := range rows {
 		if m.expired(r, now) {
-			if _, err := m.store.Delete(ctx, r.Hash); err != nil {
+			if err := m.store.Delete(ctx, r.Hash); err != nil {
 				return fmt.Errorf("session: delete: %w", err)
 			}
 			continue
@@ -151,7 +195,7 @@ func (m *Manager) evict(ctx context.Context, subject string) error {
 	for len(live) >= m.cfg.MaxPerSubject {
 		victim := live[0]
 		live = live[1:]
-		if _, err := m.store.Delete(ctx, victim.Hash); err != nil {
+		if err := m.store.Delete(ctx, victim.Hash); err != nil {
 			return fmt.Errorf("session: delete: %w", err)
 		}
 		m.cfg.Events.Emit(ctx, yodauth.Event{Type: yodauth.EventSessionEvicted, At: now, Subject: subject, SessionID: victim.ID})
@@ -159,44 +203,49 @@ func (m *Manager) evict(ctx context.Context, subject string) error {
 	return nil
 }
 
-func (m *Manager) expired(r store.SessionRow, now time.Time) bool {
-	return !now.Before(r.LastSeenAt.Add(m.cfg.IdleTimeout)) || !now.Before(r.CreatedAt.Add(m.cfg.AbsoluteTimeout))
+// Resolved is a session a token stands for.
+type Resolved struct {
+	Principal yodauth.Principal
+	Row       store.SessionRow
+	// Touched is true when this call slid the session forward; a cookie should then be re-issued
+	// so its Max-Age follows the new expiry.
+	Touched bool
 }
 
-// Resolve returns the principal a token stands for, sliding the session forward. Any failure,
-// malformed, unknown or expired, is ErrUnauthenticated, so a caller learns nothing about why.
-func (m *Manager) Resolve(ctx context.Context, tok string) (yodauth.Principal, error) {
+// Resolve returns the session a token stands for, sliding it forward. Any failure, malformed,
+// unknown or expired, is ErrUnauthenticated, so a caller learns nothing about why.
+func (m *Manager) Resolve(ctx context.Context, tok string) (Resolved, error) {
 	if !m.Owns(tok) {
-		return yodauth.Principal{}, yodauth.ErrUnauthenticated
+		return Resolved{}, yodauth.ErrUnauthenticated
 	}
 	hash := token.Hash(tok)
 	row, err := m.store.ByHash(ctx, hash)
 	if err != nil {
-		return yodauth.Principal{}, fmt.Errorf("session: lookup: %w", err)
+		return Resolved{}, fmt.Errorf("session: lookup: %w", err)
 	}
 	if row == nil {
-		return yodauth.Principal{}, yodauth.ErrUnauthenticated
+		return Resolved{}, yodauth.ErrUnauthenticated
 	}
 	now := m.cfg.Now()
 	if m.expired(*row, now) {
-		if _, err := m.store.Delete(ctx, hash); err != nil {
-			return yodauth.Principal{}, fmt.Errorf("session: delete: %w", err)
+		if err := m.store.Delete(ctx, hash); err != nil {
+			return Resolved{}, fmt.Errorf("session: delete: %w", err)
 		}
-		return yodauth.Principal{}, yodauth.ErrUnauthenticated
+		return Resolved{}, yodauth.ErrUnauthenticated
 	}
+	res := Resolved{Row: *row}
 	if now.Sub(row.LastSeenAt) >= m.cfg.TouchEvery {
 		if err := m.store.Touch(ctx, hash, now); err != nil {
-			return yodauth.Principal{}, fmt.Errorf("session: touch: %w", err)
+			return Resolved{}, fmt.Errorf("session: touch: %w", err)
 		}
+		res.Row.LastSeenAt, res.Touched = now, true
 	}
-	return principal(*row), nil
-}
-
-func principal(r store.SessionRow) yodauth.Principal {
-	return yodauth.Principal{
-		Subject: r.SubjectID, SessionID: r.ID, Method: r.Method,
-		AuthenticatedAt: r.AuthenticatedAt, Kind: yodauth.KindSession,
+	res.Row.Hash = nil
+	res.Principal = yodauth.Principal{
+		Subject: row.SubjectID, Kind: yodauth.KindSession, Method: row.Method,
+		SessionID: row.ID, AuthenticatedAt: row.AuthenticatedAt,
 	}
+	return res, nil
 }
 
 // RevokeToken ends the session tok points at (sign-out). Revoking an unknown token is not an error.
@@ -209,7 +258,7 @@ func (m *Manager) RevokeToken(ctx context.Context, tok string) error {
 	if err != nil || row == nil {
 		return err
 	}
-	if _, err := m.store.Delete(ctx, hash); err != nil {
+	if err := m.store.Delete(ctx, hash); err != nil {
 		return err
 	}
 	m.cfg.Events.Emit(ctx, yodauth.Event{Type: yodauth.EventSessionRevoked, At: m.cfg.Now(), Subject: row.SubjectID, SessionID: row.ID})
@@ -219,47 +268,25 @@ func (m *Manager) RevokeToken(ctx context.Context, tok string) error {
 // Revoke ends one of the subject's sessions by its public id. ErrNotFound when the subject has no
 // such session, which also covers another subject's session id.
 func (m *Manager) Revoke(ctx context.Context, subject, sessionID string) error {
-	rows, err := m.store.ListFor(ctx, subject)
+	ok, err := m.store.DeleteFor(ctx, subject, sessionID)
 	if err != nil {
 		return err
 	}
-	for _, r := range rows {
-		if r.ID == sessionID {
-			if _, err := m.store.Delete(ctx, r.Hash); err != nil {
-				return err
-			}
-			m.cfg.Events.Emit(ctx, yodauth.Event{Type: yodauth.EventSessionRevoked, At: m.cfg.Now(), Subject: subject, SessionID: r.ID})
-			return nil
-		}
+	if !ok {
+		return yodauth.ErrNotFound
 	}
-	return yodauth.ErrNotFound
+	m.cfg.Events.Emit(ctx, yodauth.Event{Type: yodauth.EventSessionRevoked, At: m.cfg.Now(), Subject: subject, SessionID: sessionID})
+	return nil
 }
 
-// RevokeAll ends every session of the subject except exceptID ("" for none): sign out
-// everywhere, a password change, a disabled subject. An exceptID that is not the subject's keeps
-// nothing, which is safer than guessing which session the caller meant.
-func (m *Manager) RevokeAll(ctx context.Context, subject, exceptID string) (int, error) {
-	var except []byte
-	if exceptID != "" {
-		rows, err := m.store.ListFor(ctx, subject)
-		if err != nil {
-			return 0, err
-		}
-		for _, r := range rows {
-			if r.ID == exceptID {
-				except = r.Hash
-			}
-		}
-	}
-	n, err := m.store.DeleteAllFor(ctx, subject, except)
-	if err != nil {
-		return 0, err
-	}
-	m.cfg.Events.Emit(ctx, yodauth.Event{Type: yodauth.EventSessionsRevoked, At: m.cfg.Now(), Subject: subject})
-	return n, nil
+// RevokeAllExcept ends every session of the subject but exceptID ("" for none). A password
+// change keeps the current session this way; for every other remedy use the Server's RevokeAll,
+// which also revokes assistant grants.
+func (m *Manager) RevokeAllExcept(ctx context.Context, subject, exceptID string) (int, error) {
+	return m.store.DeleteAllFor(ctx, subject, exceptID)
 }
 
-// List returns the subject's live sessions, most recently used first.
+// List returns the subject's live sessions, most recently used first, without their hashes.
 func (m *Manager) List(ctx context.Context, subject string) ([]store.SessionRow, error) {
 	rows, err := m.store.ListFor(ctx, subject)
 	if err != nil {
@@ -269,7 +296,7 @@ func (m *Manager) List(ctx context.Context, subject string) ([]store.SessionRow,
 	live := rows[:0]
 	for _, r := range rows {
 		if !m.expired(r, now) {
-			r.Hash = nil // callers have no use for it; keep it from leaking into responses
+			r.Hash = nil
 			live = append(live, r)
 		}
 	}
@@ -277,7 +304,7 @@ func (m *Manager) List(ctx context.Context, subject string) ([]store.SessionRow,
 		if c := b.LastSeenAt.Compare(a.LastSeenAt); c != 0 {
 			return c
 		}
-		return bytes.Compare([]byte(b.ID), []byte(a.ID))
+		return strings.Compare(b.ID, a.ID)
 	})
 	return live, nil
 }

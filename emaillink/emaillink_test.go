@@ -19,13 +19,15 @@ import (
 
 var ctx = context.Background()
 
+const ip = "192.0.2.1"
+
 type outbox struct {
 	mu   sync.Mutex
 	mail []yodauth.LinkMail
 	fail error
 }
 
-func (o *outbox) SendLink(_ context.Context, m yodauth.LinkMail) error {
+func (o *outbox) Enqueue(_ context.Context, m yodauth.LinkMail) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.fail != nil {
@@ -35,20 +37,25 @@ func (o *outbox) SendLink(_ context.Context, m yodauth.LinkMail) error {
 	return nil
 }
 
-func (o *outbox) last(t *testing.T) yodauth.LinkMail {
-	t.Helper()
+func (o *outbox) links() []yodauth.LinkMail {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if len(o.mail) == 0 {
-		t.Fatal("no mail sent")
+	var out []yodauth.LinkMail
+	for _, m := range o.mail {
+		if m.Kind == yodauth.MailLink {
+			out = append(out, m)
+		}
 	}
-	return o.mail[len(o.mail)-1]
+	return out
 }
 
-func (o *outbox) count() int {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	return len(o.mail)
+func (o *outbox) last(t *testing.T) yodauth.LinkMail {
+	t.Helper()
+	l := o.links()
+	if len(l) == 0 {
+		t.Fatal("no link mail queued")
+	}
+	return l[len(l)-1]
 }
 
 func code(t *testing.T, m yodauth.LinkMail) string {
@@ -83,31 +90,42 @@ func (e *events) has(t yodauth.EventType) bool {
 }
 
 type env struct {
-	flow   *emaillink.Flow
-	store  store.Store
-	clock  *authtest.Clock
-	out    *outbox
-	events *events
-	admit  *atomic.Bool
+	flow    *emaillink.Flow
+	store   store.Store
+	clock   *authtest.Clock
+	out     *outbox
+	events  *events
+	admit   *atomic.Bool
+	created *atomic.Int32
+	hookErr *atomic.Pointer[error]
 }
 
 func setup(t *testing.T, tweak ...func(*emaillink.Config)) env {
 	t.Helper()
 	c := authtest.NewClock()
 	s := memstore.New(c.Now)
-	e := env{store: s, clock: c, out: &outbox{}, events: &events{}, admit: &atomic.Bool{}}
+	e := env{store: s, clock: c, out: &outbox{}, events: &events{}, admit: &atomic.Bool{}, created: &atomic.Int32{}, hookErr: &atomic.Pointer[error]{}}
+	e.admit.Store(true)
 	sm, err := session.New(s.Sessions, session.Config{Prefix: "exs", Now: c.Now, Events: e.events})
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.admit.Store(true)
 	cfg := emaillink.Config{
-		RedeemURL: "https://app.example.com/auth/link",
-		Prefix:    "exl",
+		RedeemURL:    "https://app.example.com/auth/link",
+		Prefix:       "exl",
+		Routes:       []string{"connect-assistant"},
+		DefaultRoute: "home",
 		Admission: yodauth.AdmissionFunc(func(context.Context, yodauth.AdmissionRequest) (yodauth.Decision, error) {
 			return yodauth.Decision(e.admit.Load()), nil
 		}),
 		Mailer: e.out,
+		OnSubjectCreated: func(context.Context, yodauth.Subject) error {
+			if p := e.hookErr.Load(); p != nil {
+				return *p
+			}
+			e.created.Add(1)
+			return nil
+		},
 		Events: e.events,
 		Now:    c.Now,
 	}
@@ -121,72 +139,117 @@ func setup(t *testing.T, tweak ...func(*emaillink.Config)) env {
 	return e
 }
 
-func (e env) start(t *testing.T, email string) string {
+func (e env) start(t *testing.T, email string) (flowID string, m yodauth.LinkMail) {
 	t.Helper()
-	if err := e.flow.Start(ctx, emaillink.StartRequest{Email: email, Purpose: yodauth.PurposeSignIn, ContinuePath: "/home", IP: "192.0.2.1"}); err != nil {
+	id, err := e.flow.Start(ctx, emaillink.StartRequest{Email: email, Route: "connect-assistant", IP: ip})
+	if err != nil {
 		t.Fatal(err)
 	}
-	return code(t, e.out.last(t))
+	return id, e.out.last(t)
+}
+
+func (e env) redeem(c string) (emaillink.Result, error) {
+	return e.flow.Redeem(ctx, emaillink.RedeemRequest{Code: c, IP: ip, UserAgent: "ua", Transport: store.TransportBearer})
 }
 
 func TestSignInCreatesSubject(t *testing.T) {
 	e := setup(t)
-	m := func() yodauth.LinkMail { e.start(t, " Ana@Example.com"); return e.out.last(t) }()
-	if m.To != "Ana@example.com" || !strings.HasPrefix(m.URL, "https://app.example.com/auth/link#code=exl_") {
-		t.Fatalf("mail %+v", m)
+	flowID, m := e.start(t, " Ana@Example.com")
+	if flowID == "" || m.To != "ana@example.com" || !strings.HasPrefix(m.URL, "https://app.example.com/auth/link#code=exl_") {
+		t.Fatalf("flow %q, mail %+v", flowID, m)
 	}
-	if !m.ExpiresAt.Equal(e.clock.Now().Add(15 * time.Minute)) {
-		t.Errorf("expires at %v", m.ExpiresAt)
+	if len(m.ShortCode) != 6 || strings.Trim(m.ShortCode, "0123456789") != "" {
+		t.Errorf("short code %q", m.ShortCode)
 	}
-	res, err := e.flow.Redeem(ctx, emaillink.RedeemRequest{Code: code(t, m), UserAgent: "ua"})
+	if !m.ExpiresAt.Equal(e.clock.Now().Add(15*time.Minute)) || m.Route != "connect-assistant" {
+		t.Errorf("mail %+v", m)
+	}
+	res, err := e.redeem(code(t, m))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !res.Created || res.Session == nil || res.ContinuePath != "/home" || res.Subject.Email != "Ana@example.com" || !res.Subject.EmailVerified() {
+	if !res.Created || res.Session == nil || res.Route != "connect-assistant" || res.Subject.Email != "ana@example.com" || !res.Subject.EmailVerified() {
 		t.Fatalf("result %+v", res)
 	}
-	if !e.events.has(yodauth.EventSubjectCreated) || !e.events.has(yodauth.EventSignedIn) {
-		t.Error("missing events")
+	if e.created.Load() != 1 || !e.events.has(yodauth.EventSubjectCreated) || !e.events.has(yodauth.EventSignedIn) {
+		t.Error("hook or events missing")
 	}
 }
 
-func TestSignInExistingVerifiesEmail(t *testing.T) {
+func TestOnSubjectCreatedFailureRollsBack(t *testing.T) {
 	e := setup(t)
-	e.store.Identities.Create(ctx, yodauth.NewSubject{ID: "imported-uid", Email: "ana@example.com"})
-	res, err := e.flow.Redeem(ctx, emaillink.RedeemRequest{Code: e.start(t, "ana@example.com")})
+	boom := errors.New("profile insert failed")
+	e.hookErr.Store(&boom)
+	_, m := e.start(t, "ana@example.com")
+	if _, err := e.redeem(code(t, m)); !errors.Is(err, boom) {
+		t.Fatalf("redeem: %v", err)
+	}
+	if s, _ := e.store.Identities.ByEmail(ctx, "ana@example.com"); s != nil {
+		t.Fatal("subject committed although the product's hook failed")
+	}
+	if rows, _ := e.store.Sessions.ListFor(ctx, "any"); len(rows) != 0 {
+		t.Fatal("session committed")
+	}
+}
+
+func TestFirstVerificationClaimsTheSubject(t *testing.T) {
+	e := setup(t)
+	e.store.Identities.Create(ctx, yodauth.NewSubject{ID: "u1", Email: "ana@example.com"})
+	e.store.Passwords.Set(ctx, "u1", "$planted")
+	e.store.Identities.LinkExternal(ctx, "u1", "https://idp.example.com", "squatter")
+	_, m := e.start(t, "ana@example.com")
+	res, err := e.redeem(code(t, m))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Created || res.Subject.ID != "imported-uid" || !res.Subject.EmailVerified() {
+	if res.Created || res.Subject.ID != "u1" || !res.Subject.EmailVerified() {
 		t.Fatalf("result %+v", res)
 	}
-	s, _ := e.store.Identities.ByID(ctx, "imported-uid")
-	if !s.EmailVerified() {
-		t.Fatal("e-mail not marked verified")
+	if phc, _ := e.store.Passwords.Get(ctx, "u1"); phc != "" {
+		t.Error("the first registrant's password survived")
+	}
+	if s, _ := e.store.Identities.ByExternal(ctx, "https://idp.example.com", "squatter"); s != nil {
+		t.Error("the first registrant's external link survived")
+	}
+	if !e.events.has(yodauth.EventEmailClaimed) {
+		t.Error("claim not in events")
+	}
+}
+
+func TestVerifiedSubjectKeepsItsWaysIn(t *testing.T) {
+	e := setup(t)
+	e.store.Identities.Create(ctx, yodauth.NewSubject{ID: "u1", Email: "ana@example.com", EmailVerifiedAt: e.clock.Now()})
+	e.store.Passwords.Set(ctx, "u1", "$mine")
+	_, m := e.start(t, "ana@example.com")
+	if _, err := e.redeem(code(t, m)); err != nil {
+		t.Fatal(err)
+	}
+	if phc, _ := e.store.Passwords.Get(ctx, "u1"); phc != "$mine" {
+		t.Fatal("a verified subject lost its password")
 	}
 }
 
 func TestCodeIsSingleUse(t *testing.T) {
 	e := setup(t)
-	c := e.start(t, "ana@example.com")
-	if _, err := e.flow.Redeem(ctx, emaillink.RedeemRequest{Code: c}); err != nil {
+	_, m := e.start(t, "ana@example.com")
+	if _, err := e.redeem(code(t, m)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.flow.Redeem(ctx, emaillink.RedeemRequest{Code: c}); !errors.Is(err, yodauth.ErrLinkGone) {
+	if _, err := e.redeem(code(t, m)); !errors.Is(err, yodauth.ErrLinkGone) {
 		t.Fatalf("second redemption: %v", err)
 	}
 }
 
 func TestConcurrentRedeemIssuesOneSession(t *testing.T) {
 	e := setup(t)
-	c := e.start(t, "ana@example.com")
+	_, m := e.start(t, "ana@example.com")
 	var wins atomic.Int32
 	var wg sync.WaitGroup
 	for range 8 {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if _, err := e.flow.Redeem(ctx, emaillink.RedeemRequest{Code: c}); err == nil {
+			if _, err := e.redeem(code(t, m)); err == nil {
 				wins.Add(1)
 			}
 		}()
@@ -197,11 +260,33 @@ func TestConcurrentRedeemIssuesOneSession(t *testing.T) {
 	}
 }
 
+func TestRedeemKillsOtherLinksForTheAddress(t *testing.T) {
+	e := setup(t)
+	_, first := e.start(t, "ana@example.com")
+	e.clock.Advance(time.Second)
+	_, second := e.start(t, "ana@example.com")
+	e.clock.Advance(time.Second)
+	if _, err := e.redeem(code(t, second)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.flow.Describe(ctx, code(t, first), ip); !errors.Is(err, yodauth.ErrLinkGone) {
+		t.Fatalf("describe of an older link: %v", err)
+	}
+	if _, err := e.redeem(code(t, first)); !errors.Is(err, yodauth.ErrLinkGone) {
+		t.Fatalf("older link still redeems: %v", err)
+	}
+	e.clock.Advance(time.Second)
+	_, third := e.start(t, "ana@example.com")
+	if _, err := e.redeem(code(t, third)); err != nil {
+		t.Fatalf("a link asked for after the redemption: %v", err)
+	}
+}
+
 func TestCodeExpires(t *testing.T) {
 	e := setup(t)
-	c := e.start(t, "ana@example.com")
+	_, m := e.start(t, "ana@example.com")
 	e.clock.Advance(15 * time.Minute)
-	if _, err := e.flow.Redeem(ctx, emaillink.RedeemRequest{Code: c}); !errors.Is(err, yodauth.ErrLinkGone) {
+	if _, err := e.redeem(code(t, m)); !errors.Is(err, yodauth.ErrLinkGone) {
 		t.Fatalf("expired code: %v", err)
 	}
 }
@@ -209,20 +294,110 @@ func TestCodeExpires(t *testing.T) {
 func TestBadCodesAreLinkGone(t *testing.T) {
 	e := setup(t)
 	for _, c := range []string{"", "nope", "exs_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "exl_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"} {
-		if _, err := e.flow.Redeem(ctx, emaillink.RedeemRequest{Code: c}); !errors.Is(err, yodauth.ErrLinkGone) {
+		if _, err := e.redeem(c); !errors.Is(err, yodauth.ErrLinkGone) {
 			t.Errorf("%q: %v", c, err)
 		}
+	}
+}
+
+func TestDescribeDoesNotSpend(t *testing.T) {
+	e := setup(t)
+	_, m := e.start(t, "ana@example.com")
+	for range 3 {
+		d, err := e.flow.Describe(ctx, code(t, m), ip)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d.EmailMasked != "a**@example.com" || d.Purpose != yodauth.PurposeSignIn || d.Route != "connect-assistant" {
+			t.Fatalf("description %+v", d)
+		}
+	}
+	if _, err := e.redeem(code(t, m)); err != nil {
+		t.Fatalf("describe spent the code: %v", err)
+	}
+	if _, err := e.flow.Describe(ctx, code(t, m), ip); !errors.Is(err, yodauth.ErrLinkGone) {
+		t.Fatalf("describe of a spent code: %v", err)
+	}
+}
+
+func TestShortCode(t *testing.T) {
+	e := setup(t)
+	flowID, m := e.start(t, "ana@example.com")
+	res, err := e.flow.RedeemShortCode(ctx, emaillink.ShortCodeRequest{FlowID: flowID, ShortCode: m.ShortCode, IP: ip})
+	if err != nil || res.Session == nil {
+		t.Fatalf("short code: %+v, %v", res, err)
+	}
+	if _, err := e.redeem(code(t, m)); !errors.Is(err, yodauth.ErrLinkGone) {
+		t.Fatal("the link survived its short code")
+	}
+}
+
+func TestLinkSpendsShortCode(t *testing.T) {
+	e := setup(t)
+	flowID, m := e.start(t, "ana@example.com")
+	if _, err := e.redeem(code(t, m)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.flow.RedeemShortCode(ctx, emaillink.ShortCodeRequest{FlowID: flowID, ShortCode: m.ShortCode, IP: ip}); !errors.Is(err, yodauth.ErrLinkGone) {
+		t.Fatal("the short code survived its link")
+	}
+}
+
+func TestShortCodeNeedsItsFlow(t *testing.T) {
+	e := setup(t)
+	_, m := e.start(t, "ana@example.com")
+	otherFlow, _ := e.start(t, "bob@example.com")
+	if _, err := e.flow.RedeemShortCode(ctx, emaillink.ShortCodeRequest{FlowID: otherFlow, ShortCode: m.ShortCode, IP: ip}); !errors.Is(err, yodauth.ErrLinkGone) {
+		t.Fatal("a short code redeemed against another flow")
+	}
+}
+
+func TestShortCodeTriesKillTheFlow(t *testing.T) {
+	e := setup(t)
+	flowID, m := e.start(t, "ana@example.com")
+	wrong := "000000"
+	if m.ShortCode == wrong {
+		wrong = "111111"
+	}
+	for range 5 {
+		if _, err := e.flow.RedeemShortCode(ctx, emaillink.ShortCodeRequest{FlowID: flowID, ShortCode: wrong, IP: ip}); !errors.Is(err, yodauth.ErrLinkGone) {
+			t.Fatal(err)
+		}
+	}
+	if _, err := e.flow.RedeemShortCode(ctx, emaillink.ShortCodeRequest{FlowID: flowID, ShortCode: m.ShortCode, IP: ip}); !errors.Is(err, yodauth.ErrLinkGone) {
+		t.Fatal("the right code worked after five wrong ones")
+	}
+	if _, err := e.redeem(code(t, m)); !errors.Is(err, yodauth.ErrLinkGone) {
+		t.Fatal("the link survived its dead flow")
+	}
+	if !e.events.has(yodauth.EventShortCodeExhausted) {
+		t.Error("exhaustion not in events")
+	}
+}
+
+func TestFifthWrongShortCodeKillsTheLink(t *testing.T) {
+	e := setup(t)
+	flowID, m := e.start(t, "ana@example.com")
+	wrong := "000000"
+	if m.ShortCode == wrong {
+		wrong = "111111"
+	}
+	for range 5 {
+		e.flow.RedeemShortCode(ctx, emaillink.ShortCodeRequest{FlowID: flowID, ShortCode: wrong, IP: ip})
+	}
+	if _, err := e.redeem(code(t, m)); !errors.Is(err, yodauth.ErrLinkGone) {
+		t.Fatal("the link survived five wrong short codes")
 	}
 }
 
 func TestRefusalLooksLikeSuccess(t *testing.T) {
 	e := setup(t)
 	e.admit.Store(false)
-	err := e.flow.Start(ctx, emaillink.StartRequest{Email: "stranger@example.com", Purpose: yodauth.PurposeSignIn})
-	if err != nil {
-		t.Fatalf("refusal must answer like success, got %v", err)
+	flowID, err := e.flow.Start(ctx, emaillink.StartRequest{Email: "stranger@example.com", IP: ip})
+	if err != nil || flowID == "" {
+		t.Fatalf("refusal must answer like success, got %q, %v", flowID, err)
 	}
-	if e.out.count() != 0 {
+	if len(e.out.links()) != 0 {
 		t.Fatal("refused address got a link")
 	}
 	if !e.events.has(yodauth.EventLinkRefused) {
@@ -232,8 +407,8 @@ func TestRefusalLooksLikeSuccess(t *testing.T) {
 
 func TestMailFailureLooksLikeSuccess(t *testing.T) {
 	e := setup(t)
-	e.out.fail = errors.New("smtp down")
-	if err := e.flow.Start(ctx, emaillink.StartRequest{Email: "ana@example.com", Purpose: yodauth.PurposeSignIn}); err != nil {
+	e.out.fail = errors.New("queue down")
+	if _, err := e.flow.Start(ctx, emaillink.StartRequest{Email: "ana@example.com", IP: ip}); err != nil {
 		t.Fatal(err)
 	}
 	if !e.events.has(yodauth.EventLinkMailFailed) {
@@ -243,9 +418,9 @@ func TestMailFailureLooksLikeSuccess(t *testing.T) {
 
 func TestAdmissionAskedAgainAtRedeem(t *testing.T) {
 	e := setup(t)
-	c := e.start(t, "ana@example.com")
+	_, m := e.start(t, "ana@example.com")
 	e.admit.Store(false)
-	if _, err := e.flow.Redeem(ctx, emaillink.RedeemRequest{Code: c}); !errors.Is(err, yodauth.ErrNotAdmitted) {
+	if _, err := e.redeem(code(t, m)); !errors.Is(err, yodauth.ErrNotAdmitted) {
 		t.Fatalf("redeem after admission was withdrawn: %v", err)
 	}
 	if s, _ := e.store.Identities.ByEmail(ctx, "ana@example.com"); s != nil {
@@ -256,13 +431,13 @@ func TestAdmissionAskedAgainAtRedeem(t *testing.T) {
 func TestDisabledSubject(t *testing.T) {
 	e := setup(t)
 	e.store.Identities.Create(ctx, yodauth.NewSubject{ID: "u1", Email: "ana@example.com"})
-	c := e.start(t, "ana@example.com")
+	_, m := e.start(t, "ana@example.com")
 	e.store.Identities.Disable(ctx, "u1", e.clock.Now())
-	if _, err := e.flow.Redeem(ctx, emaillink.RedeemRequest{Code: c}); !errors.Is(err, yodauth.ErrDisabled) {
+	if _, err := e.redeem(code(t, m)); !errors.Is(err, yodauth.ErrDisabled) {
 		t.Fatalf("disabled subject redeemed: %v", err)
 	}
-	n := e.out.count()
-	if err := e.flow.Start(ctx, emaillink.StartRequest{Email: "ana@example.com", Purpose: yodauth.PurposeSignIn}); err != nil || e.out.count() != n {
+	n := len(e.out.links())
+	if _, err := e.flow.Start(ctx, emaillink.StartRequest{Email: "ana@example.com", IP: ip}); err != nil || len(e.out.links()) != n {
 		t.Fatal("disabled subject got a new link")
 	}
 }
@@ -272,132 +447,106 @@ func TestRateLimits(t *testing.T) {
 		c.PerEmail = store.Rule{Limit: 2, Window: time.Minute}
 		c.RedeemPerIP = store.Rule{Limit: 2, Window: time.Minute}
 	})
-	req := emaillink.StartRequest{Email: "ana@example.com", Purpose: yodauth.PurposeSignIn}
+	req := emaillink.StartRequest{Email: "ana@example.com", IP: ip}
 	e.flow.Start(ctx, req)
 	e.flow.Start(ctx, req)
-	err := e.flow.Start(ctx, req)
+	_, err := e.flow.Start(ctx, req)
 	var ye *yodauth.Error
 	if !errors.As(err, &ye) || ye.Reason != yodauth.ReasonRateLimited || ye.RetryAfter <= 0 {
 		t.Fatalf("third start: %v", err)
 	}
+	other := emaillink.RedeemRequest{Code: "x", IP: "192.0.2.9"}
 	for range 2 {
-		e.flow.Redeem(ctx, emaillink.RedeemRequest{Code: "x", IP: "192.0.2.9"})
+		e.flow.Redeem(ctx, other)
 	}
-	if _, err := e.flow.Redeem(ctx, emaillink.RedeemRequest{Code: "x", IP: "192.0.2.9"}); !errors.Is(err, yodauth.ErrRateLimited) {
+	if _, err := e.flow.Redeem(ctx, other); !errors.Is(err, yodauth.ErrRateLimited) {
 		t.Fatalf("third redeem from one IP: %v", err)
 	}
 }
 
-func TestVerifyEmail(t *testing.T) {
+func TestNoClientIPIsRefused(t *testing.T) {
 	e := setup(t)
-	e.store.Identities.Create(ctx, yodauth.NewSubject{ID: "u1", Email: "ana@example.com"})
-	if err := e.flow.Start(ctx, emaillink.StartRequest{Email: "other@example.com", Purpose: yodauth.PurposeVerifyEmail, Subject: "u1"}); !errors.Is(err, yodauth.ErrInvalidArgument) {
-		t.Fatalf("verify of another address: %v", err)
+	if _, err := e.flow.Start(ctx, emaillink.StartRequest{Email: "ana@example.com"}); !errors.Is(err, yodauth.ErrUnavailable) {
+		t.Fatalf("start without IP: %v", err)
 	}
-	if err := e.flow.Start(ctx, emaillink.StartRequest{Email: "ana@example.com", Purpose: yodauth.PurposeVerifyEmail}); !errors.Is(err, yodauth.ErrInvalidArgument) {
-		t.Fatalf("verify without subject: %v", err)
-	}
-	if err := e.flow.Start(ctx, emaillink.StartRequest{Email: "ana@example.com", Purpose: yodauth.PurposeVerifyEmail, Subject: "u1"}); err != nil {
-		t.Fatal(err)
-	}
-	res, err := e.flow.Redeem(ctx, emaillink.RedeemRequest{Code: code(t, e.out.last(t))})
-	if err != nil || res.Session != nil || !res.Subject.EmailVerified() {
-		t.Fatalf("verify: %+v, %v", res, err)
+	if _, err := e.flow.Redeem(ctx, emaillink.RedeemRequest{Code: "x"}); !errors.Is(err, yodauth.ErrUnavailable) {
+		t.Fatalf("redeem without IP: %v", err)
 	}
 }
 
 func TestChangeEmail(t *testing.T) {
 	e := setup(t)
-	e.store.Identities.Create(ctx, yodauth.NewSubject{ID: "u1", Email: "old@example.com"})
+	e.store.Identities.Create(ctx, yodauth.NewSubject{ID: "u1", Email: "old@example.com", EmailVerifiedAt: e.clock.Now()})
 	e.store.Identities.Create(ctx, yodauth.NewSubject{ID: "u2", Email: "taken@example.com"})
 
-	n := e.out.count()
-	if err := e.flow.Start(ctx, emaillink.StartRequest{Email: "taken@example.com", Purpose: yodauth.PurposeChangeEmail, Subject: "u1"}); err != nil || e.out.count() != n {
+	n := len(e.out.links())
+	if _, err := e.flow.StartChange(ctx, emaillink.ChangeRequest{Subject: "u1", NewEmail: "taken@example.com", IP: ip}); err != nil || len(e.out.links()) != n {
 		t.Fatal("a taken address must get no link and the same answer")
 	}
-
-	if err := e.flow.Start(ctx, emaillink.StartRequest{Email: "new@example.com", Purpose: yodauth.PurposeChangeEmail, Subject: "u1"}); err != nil {
+	if _, err := e.flow.StartChange(ctx, emaillink.ChangeRequest{Subject: "u1", NewEmail: "new@example.com", IP: ip}); err != nil {
 		t.Fatal(err)
 	}
-	c := code(t, e.out.last(t))
-	if _, err := e.flow.Redeem(ctx, emaillink.RedeemRequest{Code: c, Subject: "u2"}); !errors.Is(err, yodauth.ErrLinkGone) {
+	m := e.out.last(t)
+	if m.To != "new@example.com" || m.Purpose != yodauth.PurposeChangeEmail {
+		t.Fatalf("link mail %+v", m)
+	}
+	var notice *yodauth.LinkMail
+	for _, x := range e.out.mail {
+		if x.Kind == yodauth.MailChangeNotice {
+			notice = &x
+		}
+	}
+	if notice == nil || notice.To != "old@example.com" || notice.URL != "" || notice.ShortCode != "" || notice.NewEmailMasked != "n**@example.com" {
+		t.Fatalf("notice %+v", notice)
+	}
+
+	c := code(t, m)
+	if _, err := e.flow.Redeem(ctx, emaillink.RedeemRequest{Code: c, IP: ip, Subject: "u2"}); !errors.Is(err, yodauth.ErrLinkGone) {
 		t.Fatalf("redeemed by another subject: %v", err)
 	}
-	// The forwarded attempt consumed it.
-	if _, err := e.flow.Redeem(ctx, emaillink.RedeemRequest{Code: c, Subject: "u1"}); !errors.Is(err, yodauth.ErrLinkGone) {
+	if _, err := e.flow.Redeem(ctx, emaillink.RedeemRequest{Code: c, IP: ip, Subject: "u1"}); !errors.Is(err, yodauth.ErrLinkGone) {
 		t.Fatalf("link survived a foreign redemption: %v", err)
 	}
 
-	e.flow.Start(ctx, emaillink.StartRequest{Email: "new@example.com", Purpose: yodauth.PurposeChangeEmail, Subject: "u1"})
-	res, err := e.flow.Redeem(ctx, emaillink.RedeemRequest{Code: code(t, e.out.last(t)), Subject: "u1"})
-	if err != nil || res.Subject.Email != "new@example.com" {
+	e.flow.StartChange(ctx, emaillink.ChangeRequest{Subject: "u1", NewEmail: "new@example.com", IP: ip})
+	res, err := e.flow.Redeem(ctx, emaillink.RedeemRequest{Code: code(t, e.out.last(t)), IP: ip, Subject: "u1"})
+	if err != nil || res.Subject.Email != "new@example.com" || res.Session != nil {
 		t.Fatalf("change: %+v, %v", res, err)
 	}
-}
-
-func TestInviteTTL(t *testing.T) {
-	e := setup(t)
-	if err := e.flow.Start(ctx, emaillink.StartRequest{Email: "new@example.com", Purpose: yodauth.PurposeInvite}); err != nil {
-		t.Fatal(err)
-	}
-	c := code(t, e.out.last(t))
-	e.clock.Advance(6 * 24 * time.Hour)
-	if _, err := e.flow.Redeem(ctx, emaillink.RedeemRequest{Code: c}); err != nil {
-		t.Fatalf("invite expired early: %v", err)
+	if s, _ := e.store.Identities.ByEmail(ctx, "new@example.com"); s == nil || s.ID != "u1" {
+		t.Fatal("address not moved")
 	}
 }
 
 func TestStartValidates(t *testing.T) {
 	e := setup(t)
 	for name, req := range map[string]emaillink.StartRequest{
-		"bad email":          {Email: "nope", Purpose: yodauth.PurposeSignIn},
-		"bad purpose":        {Email: "ana@example.com", Purpose: "reset"},
-		"open redirect":      {Email: "ana@example.com", Purpose: yodauth.PurposeSignIn, ContinuePath: "//evil.example.net/"},
-		"subject on sign_in": {Email: "ana@example.com", Purpose: yodauth.PurposeSignIn, Subject: "u1"},
+		"bad email":     {Email: "nope", IP: ip},
+		"unknown route": {Email: "ana@example.com", Route: "//evil.example.net/", IP: ip},
 	} {
-		if err := e.flow.Start(ctx, req); err == nil {
+		if _, err := e.flow.Start(ctx, req); err == nil {
 			t.Errorf("%s accepted", name)
 		}
 	}
-}
-
-func TestCheckContinuePath(t *testing.T) {
-	for _, p := range []string{"", "/", "/a/b?c=d#e", "/%2F%2Fx"} {
-		if err := emaillink.CheckContinuePath(p); err != nil {
-			t.Errorf("%q refused", p)
-		}
+	if _, err := e.flow.Start(ctx, emaillink.StartRequest{Email: "ana@example.com", IP: ip}); err != nil {
+		t.Fatal(err)
 	}
-	for _, p := range []string{"a", "//x", "/\\x", "https://x", "/\tx", "/x\ny", "javascript:alert(1)", " /x"} {
-		if err := emaillink.CheckContinuePath(p); err == nil {
-			t.Errorf("%q accepted", p)
-		}
+	if e.out.last(t).Route != "home" {
+		t.Fatal("default route not used")
 	}
-}
-
-func FuzzCheckContinuePath(f *testing.F) {
-	f.Add("/a")
-	f.Add("//a")
-	f.Add("/\\a")
-	f.Fuzz(func(t *testing.T, p string) {
-		if emaillink.CheckContinuePath(p) != nil || p == "" {
-			return
-		}
-		if p[0] != '/' || strings.HasPrefix(p, "//") || strings.Contains(p, "\\") {
-			t.Fatalf("accepted %q", p)
-		}
-	})
 }
 
 func TestNewValidates(t *testing.T) {
 	s := memstore.New(nil)
 	sm, _ := session.New(s.Sessions, session.Config{Prefix: "exs"})
-	base := emaillink.Config{RedeemURL: "https://app.example.com/l", Prefix: "exl", Admission: yodauth.AdmitAll, Mailer: &outbox{}}
+	base := emaillink.Config{RedeemURL: "https://app.example.com/l", Prefix: "exl", DefaultRoute: "home", Admission: yodauth.AdmitAll, Mailer: &outbox{}}
 	for name, tweak := range map[string]func(*emaillink.Config){
-		"http":            func(c *emaillink.Config) { c.RedeemURL = "http://app.example.com/l" },
-		"fragment":        func(c *emaillink.Config) { c.RedeemURL = "https://app.example.com/l#x" },
-		"session prefix":  func(c *emaillink.Config) { c.Prefix = "exs" },
-		"no mailer":       func(c *emaillink.Config) { c.Mailer = nil },
-		"unknown purpose": func(c *emaillink.Config) { c.TTL = map[yodauth.Purpose]time.Duration{"x": time.Minute} },
+		"http":           func(c *emaillink.Config) { c.RedeemURL = "http://app.example.com/l" },
+		"fragment":       func(c *emaillink.Config) { c.RedeemURL = "https://app.example.com/l#x" },
+		"session prefix": func(c *emaillink.Config) { c.Prefix = "exs" },
+		"no mailer":      func(c *emaillink.Config) { c.Mailer = nil },
+		"no route":       func(c *emaillink.Config) { c.DefaultRoute = "" },
+		"long TTL":       func(c *emaillink.Config) { c.TTL = time.Hour },
 	} {
 		cfg := base
 		tweak(&cfg)

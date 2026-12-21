@@ -22,6 +22,9 @@ const (
 	ReasonInvalidArgument     Reason = 8
 	ReasonExists              Reason = 9
 	ReasonNotFound            Reason = 10
+	ReasonStaleSignIn         Reason = 11
+	ReasonAssistantRefused    Reason = 12
+	ReasonUnavailable         Reason = 13
 )
 
 var reasonNames = map[Reason]string{
@@ -36,6 +39,9 @@ var reasonNames = map[Reason]string{
 	ReasonInvalidArgument:     "invalid_argument",
 	ReasonExists:              "exists",
 	ReasonNotFound:            "not_found",
+	ReasonStaleSignIn:         "stale_sign_in",
+	ReasonAssistantRefused:    "assistant_refused",
+	ReasonUnavailable:         "unavailable",
 }
 
 func (r Reason) String() string {
@@ -78,6 +84,11 @@ var (
 	ErrInvalidArgument      = &Error{Reason: ReasonInvalidArgument}
 	ErrExists               = &Error{Reason: ReasonExists}
 	ErrNotFound             = &Error{Reason: ReasonNotFound}
+	ErrStaleSignIn          = &Error{Reason: ReasonStaleSignIn}
+	ErrAssistantRefused     = &Error{Reason: ReasonAssistantRefused}
+	// ErrUnavailable means the library can answer nothing safe right now, e.g. its HTTP
+	// middleware is not mounted, so the client address needed for rate limits is unknown.
+	ErrUnavailable = &Error{Reason: ReasonUnavailable}
 )
 
 // RateLimited returns an ErrRateLimited carrying when to retry.
