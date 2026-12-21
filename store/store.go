@@ -145,7 +145,8 @@ type RotationRow struct {
 	// ClientID and Resource must equal the grant's, or nothing is written (RotateMismatch).
 	ClientID string
 	Resource string
-	// Access and Refresh are the new pair; their GrantID is the grant's.
+	// Access and Refresh are the new pair. Their GrantID is ignored: they belong to the old
+	// token's grant.
 	Access  TokenRow
 	Refresh TokenRow
 	// Sealed is the new pair's answer, encrypted under a key only the old refresh token gives.

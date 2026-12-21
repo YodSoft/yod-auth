@@ -75,6 +75,11 @@ class Failure_Reason extends $pb.ProtobufEnum {
   static const Failure_Reason REASON_UNAVAILABLE =
       Failure_Reason._(13, _omitEnumNames ? '' : 'REASON_UNAVAILABLE');
 
+  /// The assistant's request is unknown, decided, expired, or from another browser. The
+  /// assistant must start over.
+  static const Failure_Reason REASON_REQUEST_GONE =
+      Failure_Reason._(14, _omitEnumNames ? '' : 'REASON_REQUEST_GONE');
+
   static const $core.List<Failure_Reason> values = <Failure_Reason>[
     REASON_UNSPECIFIED,
     REASON_UNAUTHENTICATED,
@@ -90,10 +95,11 @@ class Failure_Reason extends $pb.ProtobufEnum {
     REASON_STALE_SIGN_IN,
     REASON_ASSISTANT_REFUSED,
     REASON_UNAVAILABLE,
+    REASON_REQUEST_GONE,
   ];
 
   static final $core.List<Failure_Reason?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 13);
+      $pb.ProtobufEnum.$_initByValueList(values, 14);
   static Failure_Reason? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

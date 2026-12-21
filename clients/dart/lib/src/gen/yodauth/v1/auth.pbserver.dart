@@ -43,6 +43,14 @@ abstract class AuthServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $2.SignOutRequest request);
   $async.Future<$2.SignOutEverywhereResponse> signOutEverywhere(
       $pb.ServerContext ctx, $2.SignOutEverywhereRequest request);
+  $async.Future<$2.GetOAuthRequestResponse> getOAuthRequest(
+      $pb.ServerContext ctx, $2.GetOAuthRequestRequest request);
+  $async.Future<$2.DecideOAuthRequestResponse> decideOAuthRequest(
+      $pb.ServerContext ctx, $2.DecideOAuthRequestRequest request);
+  $async.Future<$2.ListGrantsResponse> listGrants(
+      $pb.ServerContext ctx, $2.ListGrantsRequest request);
+  $async.Future<$2.RevokeGrantResponse> revokeGrant(
+      $pb.ServerContext ctx, $2.RevokeGrantRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -68,6 +76,14 @@ abstract class AuthServiceBase extends $pb.GeneratedService {
         return $2.SignOutRequest();
       case 'SignOutEverywhere':
         return $2.SignOutEverywhereRequest();
+      case 'GetOAuthRequest':
+        return $2.GetOAuthRequestRequest();
+      case 'DecideOAuthRequest':
+        return $2.DecideOAuthRequestRequest();
+      case 'ListGrants':
+        return $2.ListGrantsRequest();
+      case 'RevokeGrant':
+        return $2.RevokeGrantRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -99,6 +115,14 @@ abstract class AuthServiceBase extends $pb.GeneratedService {
         return signOut(ctx, request as $2.SignOutRequest);
       case 'SignOutEverywhere':
         return signOutEverywhere(ctx, request as $2.SignOutEverywhereRequest);
+      case 'GetOAuthRequest':
+        return getOAuthRequest(ctx, request as $2.GetOAuthRequestRequest);
+      case 'DecideOAuthRequest':
+        return decideOAuthRequest(ctx, request as $2.DecideOAuthRequestRequest);
+      case 'ListGrants':
+        return listGrants(ctx, request as $2.ListGrantsRequest);
+      case 'RevokeGrant':
+        return revokeGrant(ctx, request as $2.RevokeGrantRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

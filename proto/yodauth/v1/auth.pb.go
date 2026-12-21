@@ -95,6 +95,9 @@ const (
 	// An assistant's token may not call this.
 	Failure_REASON_ASSISTANT_REFUSED Failure_Reason = 12
 	Failure_REASON_UNAVAILABLE       Failure_Reason = 13
+	// The assistant's request is unknown, decided, expired, or from another browser. The
+	// assistant must start over.
+	Failure_REASON_REQUEST_GONE Failure_Reason = 14
 )
 
 // Enum value maps for Failure_Reason.
@@ -114,6 +117,7 @@ var (
 		11: "REASON_STALE_SIGN_IN",
 		12: "REASON_ASSISTANT_REFUSED",
 		13: "REASON_UNAVAILABLE",
+		14: "REASON_REQUEST_GONE",
 	}
 	Failure_Reason_value = map[string]int32{
 		"REASON_UNSPECIFIED":           0,
@@ -130,6 +134,7 @@ var (
 		"REASON_STALE_SIGN_IN":         11,
 		"REASON_ASSISTANT_REFUSED":     12,
 		"REASON_UNAVAILABLE":           13,
+		"REASON_REQUEST_GONE":          14,
 	}
 )
 
@@ -157,7 +162,7 @@ func (x Failure_Reason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Failure_Reason.Descriptor instead.
 func (Failure_Reason) EnumDescriptor() ([]byte, []int) {
-	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{25, 0}
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{34, 0}
 }
 
 type Subject struct {
@@ -1391,6 +1396,494 @@ func (*SignOutEverywhereResponse) Descriptor() ([]byte, []int) {
 	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{24}
 }
 
+type GetOAuthRequestRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetOAuthRequestRequest) Reset() {
+	*x = GetOAuthRequestRequest{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetOAuthRequestRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetOAuthRequestRequest) ProtoMessage() {}
+
+func (x *GetOAuthRequestRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetOAuthRequestRequest.ProtoReflect.Descriptor instead.
+func (*GetOAuthRequestRequest) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *GetOAuthRequestRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+type GetOAuthRequestResponse struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	ClientName  string                 `protobuf:"bytes,1,opt,name=client_name,json=clientName,proto3" json:"client_name,omitempty"`
+	ClientId    string                 `protobuf:"bytes,2,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	RedirectUri string                 `protobuf:"bytes,3,opt,name=redirect_uri,json=redirectUri,proto3" json:"redirect_uri,omitempty"`
+	// The code goes to a program on this computer (a loopback redirect).
+	Loopback      bool     `protobuf:"varint,4,opt,name=loopback,proto3" json:"loopback,omitempty"`
+	Scopes        []string `protobuf:"bytes,5,rep,name=scopes,proto3" json:"scopes,omitempty"`
+	Resource      string   `protobuf:"bytes,6,opt,name=resource,proto3" json:"resource,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetOAuthRequestResponse) Reset() {
+	*x = GetOAuthRequestResponse{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetOAuthRequestResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetOAuthRequestResponse) ProtoMessage() {}
+
+func (x *GetOAuthRequestResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetOAuthRequestResponse.ProtoReflect.Descriptor instead.
+func (*GetOAuthRequestResponse) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *GetOAuthRequestResponse) GetClientName() string {
+	if x != nil {
+		return x.ClientName
+	}
+	return ""
+}
+
+func (x *GetOAuthRequestResponse) GetClientId() string {
+	if x != nil {
+		return x.ClientId
+	}
+	return ""
+}
+
+func (x *GetOAuthRequestResponse) GetRedirectUri() string {
+	if x != nil {
+		return x.RedirectUri
+	}
+	return ""
+}
+
+func (x *GetOAuthRequestResponse) GetLoopback() bool {
+	if x != nil {
+		return x.Loopback
+	}
+	return false
+}
+
+func (x *GetOAuthRequestResponse) GetScopes() []string {
+	if x != nil {
+		return x.Scopes
+	}
+	return nil
+}
+
+func (x *GetOAuthRequestResponse) GetResource() string {
+	if x != nil {
+		return x.Resource
+	}
+	return ""
+}
+
+type DecideOAuthRequestRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	RequestId string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Allow     bool                   `protobuf:"varint,2,opt,name=allow,proto3" json:"allow,omitempty"`
+	// A subset of the requested scopes; empty grants all of them.
+	Scopes        []string `protobuf:"bytes,3,rep,name=scopes,proto3" json:"scopes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DecideOAuthRequestRequest) Reset() {
+	*x = DecideOAuthRequestRequest{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DecideOAuthRequestRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DecideOAuthRequestRequest) ProtoMessage() {}
+
+func (x *DecideOAuthRequestRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DecideOAuthRequestRequest.ProtoReflect.Descriptor instead.
+func (*DecideOAuthRequestRequest) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *DecideOAuthRequestRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *DecideOAuthRequestRequest) GetAllow() bool {
+	if x != nil {
+		return x.Allow
+	}
+	return false
+}
+
+func (x *DecideOAuthRequestRequest) GetScopes() []string {
+	if x != nil {
+		return x.Scopes
+	}
+	return nil
+}
+
+type DecideOAuthRequestResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Send the browser here (a top-level navigation): it completes the flow.
+	RedirectUrl   string `protobuf:"bytes,1,opt,name=redirect_url,json=redirectUrl,proto3" json:"redirect_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DecideOAuthRequestResponse) Reset() {
+	*x = DecideOAuthRequestResponse{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DecideOAuthRequestResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DecideOAuthRequestResponse) ProtoMessage() {}
+
+func (x *DecideOAuthRequestResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DecideOAuthRequestResponse.ProtoReflect.Descriptor instead.
+func (*DecideOAuthRequestResponse) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *DecideOAuthRequestResponse) GetRedirectUrl() string {
+	if x != nil {
+		return x.RedirectUrl
+	}
+	return ""
+}
+
+type Grant struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Id       string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ClientId string                 `protobuf:"bytes,2,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	// Empty when the client is no longer on the product's allowlist.
+	ClientName    string                 `protobuf:"bytes,3,opt,name=client_name,json=clientName,proto3" json:"client_name,omitempty"`
+	Resource      string                 `protobuf:"bytes,4,opt,name=resource,proto3" json:"resource,omitempty"`
+	Scopes        []string               `protobuf:"bytes,5,rep,name=scopes,proto3" json:"scopes,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	LastUsedAt    *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=last_used_at,json=lastUsedAt,proto3" json:"last_used_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Grant) Reset() {
+	*x = Grant{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Grant) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Grant) ProtoMessage() {}
+
+func (x *Grant) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Grant.ProtoReflect.Descriptor instead.
+func (*Grant) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *Grant) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Grant) GetClientId() string {
+	if x != nil {
+		return x.ClientId
+	}
+	return ""
+}
+
+func (x *Grant) GetClientName() string {
+	if x != nil {
+		return x.ClientName
+	}
+	return ""
+}
+
+func (x *Grant) GetResource() string {
+	if x != nil {
+		return x.Resource
+	}
+	return ""
+}
+
+func (x *Grant) GetScopes() []string {
+	if x != nil {
+		return x.Scopes
+	}
+	return nil
+}
+
+func (x *Grant) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *Grant) GetLastUsedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastUsedAt
+	}
+	return nil
+}
+
+type ListGrantsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListGrantsRequest) Reset() {
+	*x = ListGrantsRequest{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListGrantsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListGrantsRequest) ProtoMessage() {}
+
+func (x *ListGrantsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListGrantsRequest.ProtoReflect.Descriptor instead.
+func (*ListGrantsRequest) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{30}
+}
+
+type ListGrantsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Grants        []*Grant               `protobuf:"bytes,1,rep,name=grants,proto3" json:"grants,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListGrantsResponse) Reset() {
+	*x = ListGrantsResponse{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListGrantsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListGrantsResponse) ProtoMessage() {}
+
+func (x *ListGrantsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListGrantsResponse.ProtoReflect.Descriptor instead.
+func (*ListGrantsResponse) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *ListGrantsResponse) GetGrants() []*Grant {
+	if x != nil {
+		return x.Grants
+	}
+	return nil
+}
+
+type RevokeGrantRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	GrantId       string                 `protobuf:"bytes,1,opt,name=grant_id,json=grantId,proto3" json:"grant_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeGrantRequest) Reset() {
+	*x = RevokeGrantRequest{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeGrantRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeGrantRequest) ProtoMessage() {}
+
+func (x *RevokeGrantRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeGrantRequest.ProtoReflect.Descriptor instead.
+func (*RevokeGrantRequest) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *RevokeGrantRequest) GetGrantId() string {
+	if x != nil {
+		return x.GrantId
+	}
+	return ""
+}
+
+type RevokeGrantResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeGrantResponse) Reset() {
+	*x = RevokeGrantResponse{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeGrantResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeGrantResponse) ProtoMessage() {}
+
+func (x *RevokeGrantResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeGrantResponse.ProtoReflect.Descriptor instead.
+func (*RevokeGrantResponse) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{33}
+}
+
 // Failure is the error detail of every failed call.
 type Failure struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
@@ -1403,7 +1896,7 @@ type Failure struct {
 
 func (x *Failure) Reset() {
 	*x = Failure{}
-	mi := &file_yodauth_v1_auth_proto_msgTypes[25]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1415,7 +1908,7 @@ func (x *Failure) String() string {
 func (*Failure) ProtoMessage() {}
 
 func (x *Failure) ProtoReflect() protoreflect.Message {
-	mi := &file_yodauth_v1_auth_proto_msgTypes[25]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1428,7 +1921,7 @@ func (x *Failure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Failure.ProtoReflect.Descriptor instead.
 func (*Failure) Descriptor() ([]byte, []int) {
-	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{25}
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *Failure) GetReason() Failure_Reason {
@@ -1526,11 +2019,46 @@ const file_yodauth_v1_auth_proto_rawDesc = "" +
 	"\x0eSignOutRequest\"\x11\n" +
 	"\x0fSignOutResponse\"\x1a\n" +
 	"\x18SignOutEverywhereRequest\"\x1b\n" +
-	"\x19SignOutEverywhereResponse\"\xe7\x03\n" +
+	"\x19SignOutEverywhereResponse\"7\n" +
+	"\x16GetOAuthRequestRequest\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\"\xca\x01\n" +
+	"\x17GetOAuthRequestResponse\x12\x1f\n" +
+	"\vclient_name\x18\x01 \x01(\tR\n" +
+	"clientName\x12\x1b\n" +
+	"\tclient_id\x18\x02 \x01(\tR\bclientId\x12!\n" +
+	"\fredirect_uri\x18\x03 \x01(\tR\vredirectUri\x12\x1a\n" +
+	"\bloopback\x18\x04 \x01(\bR\bloopback\x12\x16\n" +
+	"\x06scopes\x18\x05 \x03(\tR\x06scopes\x12\x1a\n" +
+	"\bresource\x18\x06 \x01(\tR\bresource\"h\n" +
+	"\x19DecideOAuthRequestRequest\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x12\x14\n" +
+	"\x05allow\x18\x02 \x01(\bR\x05allow\x12\x16\n" +
+	"\x06scopes\x18\x03 \x03(\tR\x06scopes\"?\n" +
+	"\x1aDecideOAuthRequestResponse\x12!\n" +
+	"\fredirect_url\x18\x01 \x01(\tR\vredirectUrl\"\x82\x02\n" +
+	"\x05Grant\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
+	"\tclient_id\x18\x02 \x01(\tR\bclientId\x12\x1f\n" +
+	"\vclient_name\x18\x03 \x01(\tR\n" +
+	"clientName\x12\x1a\n" +
+	"\bresource\x18\x04 \x01(\tR\bresource\x12\x16\n" +
+	"\x06scopes\x18\x05 \x03(\tR\x06scopes\x129\n" +
+	"\n" +
+	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12<\n" +
+	"\flast_used_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"lastUsedAt\"\x13\n" +
+	"\x11ListGrantsRequest\"?\n" +
+	"\x12ListGrantsResponse\x12)\n" +
+	"\x06grants\x18\x01 \x03(\v2\x11.yodauth.v1.GrantR\x06grants\"/\n" +
+	"\x12RevokeGrantRequest\x12\x19\n" +
+	"\bgrant_id\x18\x01 \x01(\tR\agrantId\"\x15\n" +
+	"\x13RevokeGrantResponse\"\x80\x04\n" +
 	"\aFailure\x122\n" +
 	"\x06reason\x18\x01 \x01(\x0e2\x1a.yodauth.v1.Failure.ReasonR\x06reason\x12:\n" +
 	"\vretry_after\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\n" +
-	"retryAfter\"\xeb\x02\n" +
+	"retryAfter\"\x84\x03\n" +
 	"\x06Reason\x12\x16\n" +
 	"\x12REASON_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16REASON_UNAUTHENTICATED\x10\x01\x12 \n" +
@@ -1546,12 +2074,14 @@ const file_yodauth_v1_auth_proto_rawDesc = "" +
 	"\x12\x18\n" +
 	"\x14REASON_STALE_SIGN_IN\x10\v\x12\x1c\n" +
 	"\x18REASON_ASSISTANT_REFUSED\x10\f\x12\x16\n" +
-	"\x12REASON_UNAVAILABLE\x10\r*\x85\x01\n" +
+	"\x12REASON_UNAVAILABLE\x10\r\x12\x17\n" +
+	"\x13REASON_REQUEST_GONE\x10\x0e*\x85\x01\n" +
 	"\vLinkPurpose\x12\x1c\n" +
 	"\x18LINK_PURPOSE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14LINK_PURPOSE_SIGN_IN\x10\x01\x12\x1d\n" +
 	"\x19LINK_PURPOSE_CHANGE_EMAIL\x10\x02\x12\x1f\n" +
-	"\x1bLINK_PURPOSE_RESET_PASSWORD\x10\x032\xe3\a\n" +
+	"\x1bLINK_PURPOSE_RESET_PASSWORD\x10\x032\xc1\n" +
+	"\n" +
 	"\vAuthService\x12W\n" +
 	"\x0eStartEmailLink\x12!.yodauth.v1.StartEmailLinkRequest\x1a\".yodauth.v1.StartEmailLinkResponse\x12`\n" +
 	"\x11DescribeEmailLink\x12$.yodauth.v1.DescribeEmailLinkRequest\x1a%.yodauth.v1.DescribeEmailLinkResponse\x12Z\n" +
@@ -1564,7 +2094,12 @@ const file_yodauth_v1_auth_proto_rawDesc = "" +
 	"\fListSessions\x12\x1f.yodauth.v1.ListSessionsRequest\x1a .yodauth.v1.ListSessionsResponse\x12T\n" +
 	"\rRevokeSession\x12 .yodauth.v1.RevokeSessionRequest\x1a!.yodauth.v1.RevokeSessionResponse\x12B\n" +
 	"\aSignOut\x12\x1a.yodauth.v1.SignOutRequest\x1a\x1b.yodauth.v1.SignOutResponse\x12`\n" +
-	"\x11SignOutEverywhere\x12$.yodauth.v1.SignOutEverywhereRequest\x1a%.yodauth.v1.SignOutEverywhereResponseB8Z6github.com/YodSoft/yod-auth/proto/yodauth/v1;yodauthv1b\x06proto3"
+	"\x11SignOutEverywhere\x12$.yodauth.v1.SignOutEverywhereRequest\x1a%.yodauth.v1.SignOutEverywhereResponse\x12Z\n" +
+	"\x0fGetOAuthRequest\x12\".yodauth.v1.GetOAuthRequestRequest\x1a#.yodauth.v1.GetOAuthRequestResponse\x12c\n" +
+	"\x12DecideOAuthRequest\x12%.yodauth.v1.DecideOAuthRequestRequest\x1a&.yodauth.v1.DecideOAuthRequestResponse\x12K\n" +
+	"\n" +
+	"ListGrants\x12\x1d.yodauth.v1.ListGrantsRequest\x1a\x1e.yodauth.v1.ListGrantsResponse\x12N\n" +
+	"\vRevokeGrant\x12\x1e.yodauth.v1.RevokeGrantRequest\x1a\x1f.yodauth.v1.RevokeGrantResponseB8Z6github.com/YodSoft/yod-auth/proto/yodauth/v1;yodauthv1b\x06proto3"
 
 var (
 	file_yodauth_v1_auth_proto_rawDescOnce sync.Once
@@ -1579,7 +2114,7 @@ func file_yodauth_v1_auth_proto_rawDescGZIP() []byte {
 }
 
 var file_yodauth_v1_auth_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_yodauth_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_yodauth_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_yodauth_v1_auth_proto_goTypes = []any{
 	(LinkPurpose)(0),                    // 0: yodauth.v1.LinkPurpose
 	(Failure_Reason)(0),                 // 1: yodauth.v1.Failure.Reason
@@ -1608,15 +2143,24 @@ var file_yodauth_v1_auth_proto_goTypes = []any{
 	(*SignOutResponse)(nil),             // 24: yodauth.v1.SignOutResponse
 	(*SignOutEverywhereRequest)(nil),    // 25: yodauth.v1.SignOutEverywhereRequest
 	(*SignOutEverywhereResponse)(nil),   // 26: yodauth.v1.SignOutEverywhereResponse
-	(*Failure)(nil),                     // 27: yodauth.v1.Failure
-	(*timestamppb.Timestamp)(nil),       // 28: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),         // 29: google.protobuf.Duration
+	(*GetOAuthRequestRequest)(nil),      // 27: yodauth.v1.GetOAuthRequestRequest
+	(*GetOAuthRequestResponse)(nil),     // 28: yodauth.v1.GetOAuthRequestResponse
+	(*DecideOAuthRequestRequest)(nil),   // 29: yodauth.v1.DecideOAuthRequestRequest
+	(*DecideOAuthRequestResponse)(nil),  // 30: yodauth.v1.DecideOAuthRequestResponse
+	(*Grant)(nil),                       // 31: yodauth.v1.Grant
+	(*ListGrantsRequest)(nil),           // 32: yodauth.v1.ListGrantsRequest
+	(*ListGrantsResponse)(nil),          // 33: yodauth.v1.ListGrantsResponse
+	(*RevokeGrantRequest)(nil),          // 34: yodauth.v1.RevokeGrantRequest
+	(*RevokeGrantResponse)(nil),         // 35: yodauth.v1.RevokeGrantResponse
+	(*Failure)(nil),                     // 36: yodauth.v1.Failure
+	(*timestamppb.Timestamp)(nil),       // 37: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),         // 38: google.protobuf.Duration
 }
 var file_yodauth_v1_auth_proto_depIdxs = []int32{
-	28, // 0: yodauth.v1.Session.created_at:type_name -> google.protobuf.Timestamp
-	28, // 1: yodauth.v1.Session.authenticated_at:type_name -> google.protobuf.Timestamp
-	28, // 2: yodauth.v1.Session.last_seen_at:type_name -> google.protobuf.Timestamp
-	28, // 3: yodauth.v1.Session.expires_at:type_name -> google.protobuf.Timestamp
+	37, // 0: yodauth.v1.Session.created_at:type_name -> google.protobuf.Timestamp
+	37, // 1: yodauth.v1.Session.authenticated_at:type_name -> google.protobuf.Timestamp
+	37, // 2: yodauth.v1.Session.last_seen_at:type_name -> google.protobuf.Timestamp
+	37, // 3: yodauth.v1.Session.expires_at:type_name -> google.protobuf.Timestamp
 	0,  // 4: yodauth.v1.Redemption.purpose:type_name -> yodauth.v1.LinkPurpose
 	2,  // 5: yodauth.v1.Redemption.subject:type_name -> yodauth.v1.Subject
 	3,  // 6: yodauth.v1.Redemption.session:type_name -> yodauth.v1.Session
@@ -1628,35 +2172,46 @@ var file_yodauth_v1_auth_proto_depIdxs = []int32{
 	2,  // 12: yodauth.v1.GetSessionResponse.subject:type_name -> yodauth.v1.Subject
 	3,  // 13: yodauth.v1.GetSessionResponse.session:type_name -> yodauth.v1.Session
 	3,  // 14: yodauth.v1.ListSessionsResponse.sessions:type_name -> yodauth.v1.Session
-	1,  // 15: yodauth.v1.Failure.reason:type_name -> yodauth.v1.Failure.Reason
-	29, // 16: yodauth.v1.Failure.retry_after:type_name -> google.protobuf.Duration
-	5,  // 17: yodauth.v1.AuthService.StartEmailLink:input_type -> yodauth.v1.StartEmailLinkRequest
-	7,  // 18: yodauth.v1.AuthService.DescribeEmailLink:input_type -> yodauth.v1.DescribeEmailLinkRequest
-	9,  // 19: yodauth.v1.AuthService.RedeemEmailLink:input_type -> yodauth.v1.RedeemEmailLinkRequest
-	11, // 20: yodauth.v1.AuthService.RedeemShortCode:input_type -> yodauth.v1.RedeemShortCodeRequest
-	13, // 21: yodauth.v1.AuthService.StartEmailChange:input_type -> yodauth.v1.StartEmailChangeRequest
-	15, // 22: yodauth.v1.AuthService.ExchangeLegacyToken:input_type -> yodauth.v1.ExchangeLegacyTokenRequest
-	17, // 23: yodauth.v1.AuthService.GetSession:input_type -> yodauth.v1.GetSessionRequest
-	19, // 24: yodauth.v1.AuthService.ListSessions:input_type -> yodauth.v1.ListSessionsRequest
-	21, // 25: yodauth.v1.AuthService.RevokeSession:input_type -> yodauth.v1.RevokeSessionRequest
-	23, // 26: yodauth.v1.AuthService.SignOut:input_type -> yodauth.v1.SignOutRequest
-	25, // 27: yodauth.v1.AuthService.SignOutEverywhere:input_type -> yodauth.v1.SignOutEverywhereRequest
-	6,  // 28: yodauth.v1.AuthService.StartEmailLink:output_type -> yodauth.v1.StartEmailLinkResponse
-	8,  // 29: yodauth.v1.AuthService.DescribeEmailLink:output_type -> yodauth.v1.DescribeEmailLinkResponse
-	10, // 30: yodauth.v1.AuthService.RedeemEmailLink:output_type -> yodauth.v1.RedeemEmailLinkResponse
-	12, // 31: yodauth.v1.AuthService.RedeemShortCode:output_type -> yodauth.v1.RedeemShortCodeResponse
-	14, // 32: yodauth.v1.AuthService.StartEmailChange:output_type -> yodauth.v1.StartEmailChangeResponse
-	16, // 33: yodauth.v1.AuthService.ExchangeLegacyToken:output_type -> yodauth.v1.ExchangeLegacyTokenResponse
-	18, // 34: yodauth.v1.AuthService.GetSession:output_type -> yodauth.v1.GetSessionResponse
-	20, // 35: yodauth.v1.AuthService.ListSessions:output_type -> yodauth.v1.ListSessionsResponse
-	22, // 36: yodauth.v1.AuthService.RevokeSession:output_type -> yodauth.v1.RevokeSessionResponse
-	24, // 37: yodauth.v1.AuthService.SignOut:output_type -> yodauth.v1.SignOutResponse
-	26, // 38: yodauth.v1.AuthService.SignOutEverywhere:output_type -> yodauth.v1.SignOutEverywhereResponse
-	28, // [28:39] is the sub-list for method output_type
-	17, // [17:28] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	37, // 15: yodauth.v1.Grant.created_at:type_name -> google.protobuf.Timestamp
+	37, // 16: yodauth.v1.Grant.last_used_at:type_name -> google.protobuf.Timestamp
+	31, // 17: yodauth.v1.ListGrantsResponse.grants:type_name -> yodauth.v1.Grant
+	1,  // 18: yodauth.v1.Failure.reason:type_name -> yodauth.v1.Failure.Reason
+	38, // 19: yodauth.v1.Failure.retry_after:type_name -> google.protobuf.Duration
+	5,  // 20: yodauth.v1.AuthService.StartEmailLink:input_type -> yodauth.v1.StartEmailLinkRequest
+	7,  // 21: yodauth.v1.AuthService.DescribeEmailLink:input_type -> yodauth.v1.DescribeEmailLinkRequest
+	9,  // 22: yodauth.v1.AuthService.RedeemEmailLink:input_type -> yodauth.v1.RedeemEmailLinkRequest
+	11, // 23: yodauth.v1.AuthService.RedeemShortCode:input_type -> yodauth.v1.RedeemShortCodeRequest
+	13, // 24: yodauth.v1.AuthService.StartEmailChange:input_type -> yodauth.v1.StartEmailChangeRequest
+	15, // 25: yodauth.v1.AuthService.ExchangeLegacyToken:input_type -> yodauth.v1.ExchangeLegacyTokenRequest
+	17, // 26: yodauth.v1.AuthService.GetSession:input_type -> yodauth.v1.GetSessionRequest
+	19, // 27: yodauth.v1.AuthService.ListSessions:input_type -> yodauth.v1.ListSessionsRequest
+	21, // 28: yodauth.v1.AuthService.RevokeSession:input_type -> yodauth.v1.RevokeSessionRequest
+	23, // 29: yodauth.v1.AuthService.SignOut:input_type -> yodauth.v1.SignOutRequest
+	25, // 30: yodauth.v1.AuthService.SignOutEverywhere:input_type -> yodauth.v1.SignOutEverywhereRequest
+	27, // 31: yodauth.v1.AuthService.GetOAuthRequest:input_type -> yodauth.v1.GetOAuthRequestRequest
+	29, // 32: yodauth.v1.AuthService.DecideOAuthRequest:input_type -> yodauth.v1.DecideOAuthRequestRequest
+	32, // 33: yodauth.v1.AuthService.ListGrants:input_type -> yodauth.v1.ListGrantsRequest
+	34, // 34: yodauth.v1.AuthService.RevokeGrant:input_type -> yodauth.v1.RevokeGrantRequest
+	6,  // 35: yodauth.v1.AuthService.StartEmailLink:output_type -> yodauth.v1.StartEmailLinkResponse
+	8,  // 36: yodauth.v1.AuthService.DescribeEmailLink:output_type -> yodauth.v1.DescribeEmailLinkResponse
+	10, // 37: yodauth.v1.AuthService.RedeemEmailLink:output_type -> yodauth.v1.RedeemEmailLinkResponse
+	12, // 38: yodauth.v1.AuthService.RedeemShortCode:output_type -> yodauth.v1.RedeemShortCodeResponse
+	14, // 39: yodauth.v1.AuthService.StartEmailChange:output_type -> yodauth.v1.StartEmailChangeResponse
+	16, // 40: yodauth.v1.AuthService.ExchangeLegacyToken:output_type -> yodauth.v1.ExchangeLegacyTokenResponse
+	18, // 41: yodauth.v1.AuthService.GetSession:output_type -> yodauth.v1.GetSessionResponse
+	20, // 42: yodauth.v1.AuthService.ListSessions:output_type -> yodauth.v1.ListSessionsResponse
+	22, // 43: yodauth.v1.AuthService.RevokeSession:output_type -> yodauth.v1.RevokeSessionResponse
+	24, // 44: yodauth.v1.AuthService.SignOut:output_type -> yodauth.v1.SignOutResponse
+	26, // 45: yodauth.v1.AuthService.SignOutEverywhere:output_type -> yodauth.v1.SignOutEverywhereResponse
+	28, // 46: yodauth.v1.AuthService.GetOAuthRequest:output_type -> yodauth.v1.GetOAuthRequestResponse
+	30, // 47: yodauth.v1.AuthService.DecideOAuthRequest:output_type -> yodauth.v1.DecideOAuthRequestResponse
+	33, // 48: yodauth.v1.AuthService.ListGrants:output_type -> yodauth.v1.ListGrantsResponse
+	35, // 49: yodauth.v1.AuthService.RevokeGrant:output_type -> yodauth.v1.RevokeGrantResponse
+	35, // [35:50] is the sub-list for method output_type
+	20, // [20:35] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_yodauth_v1_auth_proto_init() }
@@ -1670,7 +2225,7 @@ func file_yodauth_v1_auth_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_yodauth_v1_auth_proto_rawDesc), len(file_yodauth_v1_auth_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   26,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

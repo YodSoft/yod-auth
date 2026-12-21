@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+- `mcpoauth`: the OAuth 2.1 authorization server for assistants (MCP clients), with
+  protected resource and authorization server metadata, PKCE, resource indicators, a consent
+  flow bound to the browser, rotating refresh tokens with a grace window, and the guard for the
+  MCP endpoint. `OAuthGrants` in `store`, `memstore`, `pgstore` and `authtest`; the consent and
+  grant RPCs on the AuthService and in the Dart client; `RevokeAll` revokes grants.
 - Requires Go 1.27.
 - End-to-end tests: the Dart client against the real server on PostgreSQL, in CI.
 - Phase 1: subjects, typed errors and hooks (`yodauth`); opaque sessions with

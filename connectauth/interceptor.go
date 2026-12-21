@@ -98,7 +98,8 @@ func (s *Server) authenticate(ctx context.Context, procedure, method string, h h
 func (s *Server) resolve(ctx context.Context, h http.Header) (yodauth.Principal, credential, string, error) {
 	cookie, hasCookie := s.cookieToken(h)
 	tok, hasBearer := bearer(h)
-	libraryBearer := hasBearer && s.sessions.Owns(tok)
+	assistant := hasBearer && s.oauth != nil && s.oauth.Owns(tok)
+	libraryBearer := hasBearer && (s.sessions.Owns(tok) || assistant)
 	if hasCookie && libraryBearer {
 		// Neither may shadow the other: a stale cookie must not win over an explicit bearer, and
 		// an injected header must not win over the cookie.
@@ -116,6 +117,9 @@ func (s *Server) resolve(ctx context.Context, h http.Header) (yodauth.Principal,
 			refresh = s.sessionCookie(cookie, s.sessions.ExpiresAt(r.Row))
 		}
 		return r.Principal, credential{token: cookie, byCookie: true, session: true}, refresh, nil
+	case assistant:
+		p, err := s.oauth.Authenticate(ctx, tok)
+		return p, credential{token: tok}, "", err
 	case libraryBearer:
 		r, err := s.sessions.Resolve(ctx, tok)
 		return r.Principal, credential{token: tok, session: true}, "", err

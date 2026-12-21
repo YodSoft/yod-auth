@@ -106,4 +106,38 @@ abstract final class AuthService {
     yodauthv1auth.SignOutEverywhereRequest.new,
     yodauthv1auth.SignOutEverywhereResponse.new,
   );
+
+  /// GetOAuthRequest returns what an assistant asks for, for the product's consent screen. It
+  /// decides nothing. The request must have been started in the same browser.
+  static const getOAuthRequest = connect.Spec(
+    '/$name/GetOAuthRequest',
+    connect.StreamType.unary,
+    yodauthv1auth.GetOAuthRequestRequest.new,
+    yodauthv1auth.GetOAuthRequestResponse.new,
+  );
+
+  /// DecideOAuthRequest allows or denies an assistant's request, once, and returns the URL the
+  /// browser must go to next. Allowing needs a recent sign-in.
+  static const decideOAuthRequest = connect.Spec(
+    '/$name/DecideOAuthRequest',
+    connect.StreamType.unary,
+    yodauthv1auth.DecideOAuthRequestRequest.new,
+    yodauthv1auth.DecideOAuthRequestResponse.new,
+  );
+
+  /// ListGrants returns the caller's connected assistants, oldest first.
+  static const listGrants = connect.Spec(
+    '/$name/ListGrants',
+    connect.StreamType.unary,
+    yodauthv1auth.ListGrantsRequest.new,
+    yodauthv1auth.ListGrantsResponse.new,
+  );
+
+  /// RevokeGrant disconnects one of the caller's assistants at once.
+  static const revokeGrant = connect.Spec(
+    '/$name/RevokeGrant',
+    connect.StreamType.unary,
+    yodauthv1auth.RevokeGrantRequest.new,
+    yodauthv1auth.RevokeGrantResponse.new,
+  );
 }

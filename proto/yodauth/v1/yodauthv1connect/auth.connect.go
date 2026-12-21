@@ -64,6 +64,16 @@ const (
 	// AuthServiceSignOutEverywhereProcedure is the fully-qualified name of the AuthService's
 	// SignOutEverywhere RPC.
 	AuthServiceSignOutEverywhereProcedure = "/yodauth.v1.AuthService/SignOutEverywhere"
+	// AuthServiceGetOAuthRequestProcedure is the fully-qualified name of the AuthService's
+	// GetOAuthRequest RPC.
+	AuthServiceGetOAuthRequestProcedure = "/yodauth.v1.AuthService/GetOAuthRequest"
+	// AuthServiceDecideOAuthRequestProcedure is the fully-qualified name of the AuthService's
+	// DecideOAuthRequest RPC.
+	AuthServiceDecideOAuthRequestProcedure = "/yodauth.v1.AuthService/DecideOAuthRequest"
+	// AuthServiceListGrantsProcedure is the fully-qualified name of the AuthService's ListGrants RPC.
+	AuthServiceListGrantsProcedure = "/yodauth.v1.AuthService/ListGrants"
+	// AuthServiceRevokeGrantProcedure is the fully-qualified name of the AuthService's RevokeGrant RPC.
+	AuthServiceRevokeGrantProcedure = "/yodauth.v1.AuthService/RevokeGrant"
 )
 
 // AuthServiceClient is a client for the yodauth.v1.AuthService service.
@@ -94,6 +104,16 @@ type AuthServiceClient interface {
 	SignOut(context.Context, *connect.Request[v1.SignOutRequest]) (*connect.Response[v1.SignOutResponse], error)
 	// SignOutEverywhere ends every session of the caller and revokes every assistant grant.
 	SignOutEverywhere(context.Context, *connect.Request[v1.SignOutEverywhereRequest]) (*connect.Response[v1.SignOutEverywhereResponse], error)
+	// GetOAuthRequest returns what an assistant asks for, for the product's consent screen. It
+	// decides nothing. The request must have been started in the same browser.
+	GetOAuthRequest(context.Context, *connect.Request[v1.GetOAuthRequestRequest]) (*connect.Response[v1.GetOAuthRequestResponse], error)
+	// DecideOAuthRequest allows or denies an assistant's request, once, and returns the URL the
+	// browser must go to next. Allowing needs a recent sign-in.
+	DecideOAuthRequest(context.Context, *connect.Request[v1.DecideOAuthRequestRequest]) (*connect.Response[v1.DecideOAuthRequestResponse], error)
+	// ListGrants returns the caller's connected assistants, oldest first.
+	ListGrants(context.Context, *connect.Request[v1.ListGrantsRequest]) (*connect.Response[v1.ListGrantsResponse], error)
+	// RevokeGrant disconnects one of the caller's assistants at once.
+	RevokeGrant(context.Context, *connect.Request[v1.RevokeGrantRequest]) (*connect.Response[v1.RevokeGrantResponse], error)
 }
 
 // NewAuthServiceClient constructs a client for the yodauth.v1.AuthService service. By default, it
@@ -173,6 +193,30 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(authServiceMethods.ByName("SignOutEverywhere")),
 			connect.WithClientOptions(opts...),
 		),
+		getOAuthRequest: connect.NewClient[v1.GetOAuthRequestRequest, v1.GetOAuthRequestResponse](
+			httpClient,
+			baseURL+AuthServiceGetOAuthRequestProcedure,
+			connect.WithSchema(authServiceMethods.ByName("GetOAuthRequest")),
+			connect.WithClientOptions(opts...),
+		),
+		decideOAuthRequest: connect.NewClient[v1.DecideOAuthRequestRequest, v1.DecideOAuthRequestResponse](
+			httpClient,
+			baseURL+AuthServiceDecideOAuthRequestProcedure,
+			connect.WithSchema(authServiceMethods.ByName("DecideOAuthRequest")),
+			connect.WithClientOptions(opts...),
+		),
+		listGrants: connect.NewClient[v1.ListGrantsRequest, v1.ListGrantsResponse](
+			httpClient,
+			baseURL+AuthServiceListGrantsProcedure,
+			connect.WithSchema(authServiceMethods.ByName("ListGrants")),
+			connect.WithClientOptions(opts...),
+		),
+		revokeGrant: connect.NewClient[v1.RevokeGrantRequest, v1.RevokeGrantResponse](
+			httpClient,
+			baseURL+AuthServiceRevokeGrantProcedure,
+			connect.WithSchema(authServiceMethods.ByName("RevokeGrant")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -189,6 +233,10 @@ type authServiceClient struct {
 	revokeSession       *connect.Client[v1.RevokeSessionRequest, v1.RevokeSessionResponse]
 	signOut             *connect.Client[v1.SignOutRequest, v1.SignOutResponse]
 	signOutEverywhere   *connect.Client[v1.SignOutEverywhereRequest, v1.SignOutEverywhereResponse]
+	getOAuthRequest     *connect.Client[v1.GetOAuthRequestRequest, v1.GetOAuthRequestResponse]
+	decideOAuthRequest  *connect.Client[v1.DecideOAuthRequestRequest, v1.DecideOAuthRequestResponse]
+	listGrants          *connect.Client[v1.ListGrantsRequest, v1.ListGrantsResponse]
+	revokeGrant         *connect.Client[v1.RevokeGrantRequest, v1.RevokeGrantResponse]
 }
 
 // StartEmailLink calls yodauth.v1.AuthService.StartEmailLink.
@@ -246,6 +294,26 @@ func (c *authServiceClient) SignOutEverywhere(ctx context.Context, req *connect.
 	return c.signOutEverywhere.CallUnary(ctx, req)
 }
 
+// GetOAuthRequest calls yodauth.v1.AuthService.GetOAuthRequest.
+func (c *authServiceClient) GetOAuthRequest(ctx context.Context, req *connect.Request[v1.GetOAuthRequestRequest]) (*connect.Response[v1.GetOAuthRequestResponse], error) {
+	return c.getOAuthRequest.CallUnary(ctx, req)
+}
+
+// DecideOAuthRequest calls yodauth.v1.AuthService.DecideOAuthRequest.
+func (c *authServiceClient) DecideOAuthRequest(ctx context.Context, req *connect.Request[v1.DecideOAuthRequestRequest]) (*connect.Response[v1.DecideOAuthRequestResponse], error) {
+	return c.decideOAuthRequest.CallUnary(ctx, req)
+}
+
+// ListGrants calls yodauth.v1.AuthService.ListGrants.
+func (c *authServiceClient) ListGrants(ctx context.Context, req *connect.Request[v1.ListGrantsRequest]) (*connect.Response[v1.ListGrantsResponse], error) {
+	return c.listGrants.CallUnary(ctx, req)
+}
+
+// RevokeGrant calls yodauth.v1.AuthService.RevokeGrant.
+func (c *authServiceClient) RevokeGrant(ctx context.Context, req *connect.Request[v1.RevokeGrantRequest]) (*connect.Response[v1.RevokeGrantResponse], error) {
+	return c.revokeGrant.CallUnary(ctx, req)
+}
+
 // AuthServiceHandler is an implementation of the yodauth.v1.AuthService service.
 type AuthServiceHandler interface {
 	// StartEmailLink e-mails a sign-in link and a short code. It answers the same whether or not
@@ -274,6 +342,16 @@ type AuthServiceHandler interface {
 	SignOut(context.Context, *connect.Request[v1.SignOutRequest]) (*connect.Response[v1.SignOutResponse], error)
 	// SignOutEverywhere ends every session of the caller and revokes every assistant grant.
 	SignOutEverywhere(context.Context, *connect.Request[v1.SignOutEverywhereRequest]) (*connect.Response[v1.SignOutEverywhereResponse], error)
+	// GetOAuthRequest returns what an assistant asks for, for the product's consent screen. It
+	// decides nothing. The request must have been started in the same browser.
+	GetOAuthRequest(context.Context, *connect.Request[v1.GetOAuthRequestRequest]) (*connect.Response[v1.GetOAuthRequestResponse], error)
+	// DecideOAuthRequest allows or denies an assistant's request, once, and returns the URL the
+	// browser must go to next. Allowing needs a recent sign-in.
+	DecideOAuthRequest(context.Context, *connect.Request[v1.DecideOAuthRequestRequest]) (*connect.Response[v1.DecideOAuthRequestResponse], error)
+	// ListGrants returns the caller's connected assistants, oldest first.
+	ListGrants(context.Context, *connect.Request[v1.ListGrantsRequest]) (*connect.Response[v1.ListGrantsResponse], error)
+	// RevokeGrant disconnects one of the caller's assistants at once.
+	RevokeGrant(context.Context, *connect.Request[v1.RevokeGrantRequest]) (*connect.Response[v1.RevokeGrantResponse], error)
 }
 
 // NewAuthServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -349,6 +427,30 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(authServiceMethods.ByName("SignOutEverywhere")),
 		connect.WithHandlerOptions(opts...),
 	)
+	authServiceGetOAuthRequestHandler := connect.NewUnaryHandler(
+		AuthServiceGetOAuthRequestProcedure,
+		svc.GetOAuthRequest,
+		connect.WithSchema(authServiceMethods.ByName("GetOAuthRequest")),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceDecideOAuthRequestHandler := connect.NewUnaryHandler(
+		AuthServiceDecideOAuthRequestProcedure,
+		svc.DecideOAuthRequest,
+		connect.WithSchema(authServiceMethods.ByName("DecideOAuthRequest")),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceListGrantsHandler := connect.NewUnaryHandler(
+		AuthServiceListGrantsProcedure,
+		svc.ListGrants,
+		connect.WithSchema(authServiceMethods.ByName("ListGrants")),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceRevokeGrantHandler := connect.NewUnaryHandler(
+		AuthServiceRevokeGrantProcedure,
+		svc.RevokeGrant,
+		connect.WithSchema(authServiceMethods.ByName("RevokeGrant")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/yodauth.v1.AuthService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AuthServiceStartEmailLinkProcedure:
@@ -373,6 +475,14 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 			authServiceSignOutHandler.ServeHTTP(w, r)
 		case AuthServiceSignOutEverywhereProcedure:
 			authServiceSignOutEverywhereHandler.ServeHTTP(w, r)
+		case AuthServiceGetOAuthRequestProcedure:
+			authServiceGetOAuthRequestHandler.ServeHTTP(w, r)
+		case AuthServiceDecideOAuthRequestProcedure:
+			authServiceDecideOAuthRequestHandler.ServeHTTP(w, r)
+		case AuthServiceListGrantsProcedure:
+			authServiceListGrantsHandler.ServeHTTP(w, r)
+		case AuthServiceRevokeGrantProcedure:
+			authServiceRevokeGrantHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -424,4 +534,20 @@ func (UnimplementedAuthServiceHandler) SignOut(context.Context, *connect.Request
 
 func (UnimplementedAuthServiceHandler) SignOutEverywhere(context.Context, *connect.Request[v1.SignOutEverywhereRequest]) (*connect.Response[v1.SignOutEverywhereResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("yodauth.v1.AuthService.SignOutEverywhere is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) GetOAuthRequest(context.Context, *connect.Request[v1.GetOAuthRequestRequest]) (*connect.Response[v1.GetOAuthRequestResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("yodauth.v1.AuthService.GetOAuthRequest is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) DecideOAuthRequest(context.Context, *connect.Request[v1.DecideOAuthRequestRequest]) (*connect.Response[v1.DecideOAuthRequestResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("yodauth.v1.AuthService.DecideOAuthRequest is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) ListGrants(context.Context, *connect.Request[v1.ListGrantsRequest]) (*connect.Response[v1.ListGrantsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("yodauth.v1.AuthService.ListGrants is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) RevokeGrant(context.Context, *connect.Request[v1.RevokeGrantRequest]) (*connect.Response[v1.RevokeGrantResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("yodauth.v1.AuthService.RevokeGrant is not implemented"))
 }

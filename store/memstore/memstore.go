@@ -536,6 +536,7 @@ func (m *grants) Rotate(ctx context.Context, old []byte, next store.RotationRow)
 		if _, ok := m.otokens[string(next.Refresh.Hash)]; ok {
 			return store.RotateResult{}, store.ErrExists
 		}
+		next.Access.GrantID, next.Refresh.GrantID = g.ID, g.ID
 		t.usedAt, t.sealed = next.At, bytes.Clone(next.Sealed)
 		m.otokens[string(old)] = t
 		m.otokens[string(next.Access.Hash)] = otoken{row: cloneToken(next.Access)}
