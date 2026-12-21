@@ -1,6 +1,6 @@
 // Command e2eserver serves AuthService for the Dart client's end-to-end tests. It is a test
-// fixture, never an example of a deployment: it hands out the mail it would have sent over
-// HTTP so the tests can follow the links.
+// fixture, never an example of a deployment: it hands out the mail it would have sent, and
+// Google ID tokens under its own key, over HTTP.
 //
 // With YODAUTH_TEST_DATABASE_URL set it runs on pgstore, in a fresh schema; otherwise on
 // memstore. It prints the base URL on the first line of stdout once it is listening.
@@ -8,6 +8,11 @@ package main
 
 import (
 	"context"
+	"crypto"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -18,11 +23,13 @@ import (
 	"sync"
 	"time"
 
+	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	yodauth "github.com/YodSoft/yod-auth"
 	"github.com/YodSoft/yod-auth/connectauth"
 	"github.com/YodSoft/yod-auth/emaillink"
+	"github.com/YodSoft/yod-auth/idtoken"
 	"github.com/YodSoft/yod-auth/mcpoauth"
 	"github.com/YodSoft/yod-auth/pgstore"
 	"github.com/YodSoft/yod-auth/session"
@@ -69,6 +76,35 @@ func (f fallback) Authenticate(_ context.Context, tok string) (yodauth.Principal
 	return yodauth.Principal{Subject: f.subject, Kind: yodauth.KindSession}, true, nil
 }
 
+// googleClient is the audience of the Google ID tokens /test/google-token mints.
+const googleClient = "e2e.apps.example.com"
+
+// fakeGoogle mints the ID tokens Google would, under a key made at start-up, so the tests
+// exercise the real verification path without reaching Google.
+type fakeGoogle struct{ key *rsa.PrivateKey }
+
+func (g fakeGoogle) serveHTTP(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	enc := func(v any) string {
+		b, _ := json.Marshal(v)
+		return base64.RawURLEncoding.EncodeToString(b)
+	}
+	now := time.Now()
+	head := enc(map[string]string{"alg": "RS256", "kid": "e2e", "typ": "JWT"})
+	body := enc(map[string]any{
+		"iss": idtoken.GoogleIssuer, "aud": googleClient, "sub": "g-" + q.Get("email"),
+		"email": q.Get("email"), "email_verified": true, "nonce": q.Get("nonce"),
+		"iat": now.Unix(), "exp": now.Add(time.Hour).Unix(),
+	})
+	sum := sha256.Sum256([]byte(head + "." + body))
+	sig, err := rsa.SignPKCS1v15(rand.Reader, g.key, crypto.SHA256, sum[:])
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	fmt.Fprint(w, head+"."+body+"."+base64.RawURLEncoding.EncodeToString(sig))
+}
+
 func main() {
 	ctx := context.Background()
 	s, err := openStore(ctx)
@@ -83,6 +119,10 @@ func main() {
 		log.Fatal(err)
 	}
 	out := &outbox{last: map[string]yodauth.LinkMail{}}
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		log.Fatal(err)
+	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		log.Fatal(err)
@@ -107,6 +147,10 @@ func main() {
 			Scopes:       []string{"read", "operate"},
 			AccessPrefix: "exa", RefreshPrefix: "exr",
 		},
+		IDToken: &idtoken.Config{
+			GoogleClientIDs: []string{googleClient},
+			GoogleKeys:      &oidc.StaticKeySet{PublicKeys: []crypto.PublicKey{&key.PublicKey}},
+		},
 	})
 	if err != nil {
 		log.Fatal(err)
@@ -114,6 +158,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.Handle(srv.Handler())
 	mux.HandleFunc("GET /test/mail", out.serveHTTP)
+	mux.HandleFunc("GET /test/google-token", fakeGoogle{key}.serveHTTP)
 	api := srv.Middleware(mux)
 	oauth := srv.OAuth().Handler()
 	// The MCP endpoint answers with the caller's subject: enough to see the guard work.

@@ -14,6 +14,29 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
+class IDTokenProvider extends $pb.ProtobufEnum {
+  static const IDTokenProvider ID_TOKEN_PROVIDER_UNSPECIFIED =
+      IDTokenProvider._(
+          0, _omitEnumNames ? '' : 'ID_TOKEN_PROVIDER_UNSPECIFIED');
+  static const IDTokenProvider ID_TOKEN_PROVIDER_GOOGLE =
+      IDTokenProvider._(1, _omitEnumNames ? '' : 'ID_TOKEN_PROVIDER_GOOGLE');
+  static const IDTokenProvider ID_TOKEN_PROVIDER_APPLE =
+      IDTokenProvider._(2, _omitEnumNames ? '' : 'ID_TOKEN_PROVIDER_APPLE');
+
+  static const $core.List<IDTokenProvider> values = <IDTokenProvider>[
+    ID_TOKEN_PROVIDER_UNSPECIFIED,
+    ID_TOKEN_PROVIDER_GOOGLE,
+    ID_TOKEN_PROVIDER_APPLE,
+  ];
+
+  static final $core.List<IDTokenProvider?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static IDTokenProvider? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const IDTokenProvider._(super.value, super.name);
+}
+
 class LinkPurpose extends $pb.ProtobufEnum {
   static const LinkPurpose LINK_PURPOSE_UNSPECIFIED =
       LinkPurpose._(0, _omitEnumNames ? '' : 'LINK_PURPOSE_UNSPECIFIED');
@@ -80,6 +103,11 @@ class Failure_Reason extends $pb.ProtobufEnum {
   static const Failure_Reason REASON_REQUEST_GONE =
       Failure_Reason._(14, _omitEnumNames ? '' : 'REASON_REQUEST_GONE');
 
+  /// The provider does not vouch for the address of an existing account. Sign in by e-mail link,
+  /// then call SignInWithIDToken again while signed in to link the provider.
+  static const Failure_Reason REASON_EMAIL_PROOF_REQUIRED =
+      Failure_Reason._(15, _omitEnumNames ? '' : 'REASON_EMAIL_PROOF_REQUIRED');
+
   static const $core.List<Failure_Reason> values = <Failure_Reason>[
     REASON_UNSPECIFIED,
     REASON_UNAUTHENTICATED,
@@ -96,10 +124,11 @@ class Failure_Reason extends $pb.ProtobufEnum {
     REASON_ASSISTANT_REFUSED,
     REASON_UNAVAILABLE,
     REASON_REQUEST_GONE,
+    REASON_EMAIL_PROOF_REQUIRED,
   ];
 
   static final $core.List<Failure_Reason?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 14);
+      $pb.ProtobufEnum.$_initByValueList(values, 15);
   static Failure_Reason? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

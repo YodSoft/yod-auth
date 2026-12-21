@@ -74,6 +74,12 @@ const (
 	AuthServiceListGrantsProcedure = "/yodauth.v1.AuthService/ListGrants"
 	// AuthServiceRevokeGrantProcedure is the fully-qualified name of the AuthService's RevokeGrant RPC.
 	AuthServiceRevokeGrantProcedure = "/yodauth.v1.AuthService/RevokeGrant"
+	// AuthServiceGetIDTokenNonceProcedure is the fully-qualified name of the AuthService's
+	// GetIDTokenNonce RPC.
+	AuthServiceGetIDTokenNonceProcedure = "/yodauth.v1.AuthService/GetIDTokenNonce"
+	// AuthServiceSignInWithIDTokenProcedure is the fully-qualified name of the AuthService's
+	// SignInWithIDToken RPC.
+	AuthServiceSignInWithIDTokenProcedure = "/yodauth.v1.AuthService/SignInWithIDToken"
 )
 
 // AuthServiceClient is a client for the yodauth.v1.AuthService service.
@@ -114,6 +120,12 @@ type AuthServiceClient interface {
 	ListGrants(context.Context, *connect.Request[v1.ListGrantsRequest]) (*connect.Response[v1.ListGrantsResponse], error)
 	// RevokeGrant disconnects one of the caller's assistants at once.
 	RevokeGrant(context.Context, *connect.Request[v1.RevokeGrantRequest]) (*connect.Response[v1.RevokeGrantResponse], error)
+	// GetIDTokenNonce returns a single-use nonce to put in a Google or Apple sign-in request. Apple
+	// takes its SHA-256, hex-encoded; Google takes it as is.
+	GetIDTokenNonce(context.Context, *connect.Request[v1.GetIDTokenNonceRequest]) (*connect.Response[v1.GetIDTokenNonceResponse], error)
+	// SignInWithIDToken signs in with an ID token from Google or Apple. Called by a signed-in
+	// caller with a recent sign-in, it links the provider to the caller instead.
+	SignInWithIDToken(context.Context, *connect.Request[v1.SignInWithIDTokenRequest]) (*connect.Response[v1.SignInWithIDTokenResponse], error)
 }
 
 // NewAuthServiceClient constructs a client for the yodauth.v1.AuthService service. By default, it
@@ -217,6 +229,18 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(authServiceMethods.ByName("RevokeGrant")),
 			connect.WithClientOptions(opts...),
 		),
+		getIDTokenNonce: connect.NewClient[v1.GetIDTokenNonceRequest, v1.GetIDTokenNonceResponse](
+			httpClient,
+			baseURL+AuthServiceGetIDTokenNonceProcedure,
+			connect.WithSchema(authServiceMethods.ByName("GetIDTokenNonce")),
+			connect.WithClientOptions(opts...),
+		),
+		signInWithIDToken: connect.NewClient[v1.SignInWithIDTokenRequest, v1.SignInWithIDTokenResponse](
+			httpClient,
+			baseURL+AuthServiceSignInWithIDTokenProcedure,
+			connect.WithSchema(authServiceMethods.ByName("SignInWithIDToken")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -237,6 +261,8 @@ type authServiceClient struct {
 	decideOAuthRequest  *connect.Client[v1.DecideOAuthRequestRequest, v1.DecideOAuthRequestResponse]
 	listGrants          *connect.Client[v1.ListGrantsRequest, v1.ListGrantsResponse]
 	revokeGrant         *connect.Client[v1.RevokeGrantRequest, v1.RevokeGrantResponse]
+	getIDTokenNonce     *connect.Client[v1.GetIDTokenNonceRequest, v1.GetIDTokenNonceResponse]
+	signInWithIDToken   *connect.Client[v1.SignInWithIDTokenRequest, v1.SignInWithIDTokenResponse]
 }
 
 // StartEmailLink calls yodauth.v1.AuthService.StartEmailLink.
@@ -314,6 +340,16 @@ func (c *authServiceClient) RevokeGrant(ctx context.Context, req *connect.Reques
 	return c.revokeGrant.CallUnary(ctx, req)
 }
 
+// GetIDTokenNonce calls yodauth.v1.AuthService.GetIDTokenNonce.
+func (c *authServiceClient) GetIDTokenNonce(ctx context.Context, req *connect.Request[v1.GetIDTokenNonceRequest]) (*connect.Response[v1.GetIDTokenNonceResponse], error) {
+	return c.getIDTokenNonce.CallUnary(ctx, req)
+}
+
+// SignInWithIDToken calls yodauth.v1.AuthService.SignInWithIDToken.
+func (c *authServiceClient) SignInWithIDToken(ctx context.Context, req *connect.Request[v1.SignInWithIDTokenRequest]) (*connect.Response[v1.SignInWithIDTokenResponse], error) {
+	return c.signInWithIDToken.CallUnary(ctx, req)
+}
+
 // AuthServiceHandler is an implementation of the yodauth.v1.AuthService service.
 type AuthServiceHandler interface {
 	// StartEmailLink e-mails a sign-in link and a short code. It answers the same whether or not
@@ -352,6 +388,12 @@ type AuthServiceHandler interface {
 	ListGrants(context.Context, *connect.Request[v1.ListGrantsRequest]) (*connect.Response[v1.ListGrantsResponse], error)
 	// RevokeGrant disconnects one of the caller's assistants at once.
 	RevokeGrant(context.Context, *connect.Request[v1.RevokeGrantRequest]) (*connect.Response[v1.RevokeGrantResponse], error)
+	// GetIDTokenNonce returns a single-use nonce to put in a Google or Apple sign-in request. Apple
+	// takes its SHA-256, hex-encoded; Google takes it as is.
+	GetIDTokenNonce(context.Context, *connect.Request[v1.GetIDTokenNonceRequest]) (*connect.Response[v1.GetIDTokenNonceResponse], error)
+	// SignInWithIDToken signs in with an ID token from Google or Apple. Called by a signed-in
+	// caller with a recent sign-in, it links the provider to the caller instead.
+	SignInWithIDToken(context.Context, *connect.Request[v1.SignInWithIDTokenRequest]) (*connect.Response[v1.SignInWithIDTokenResponse], error)
 }
 
 // NewAuthServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -451,6 +493,18 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(authServiceMethods.ByName("RevokeGrant")),
 		connect.WithHandlerOptions(opts...),
 	)
+	authServiceGetIDTokenNonceHandler := connect.NewUnaryHandler(
+		AuthServiceGetIDTokenNonceProcedure,
+		svc.GetIDTokenNonce,
+		connect.WithSchema(authServiceMethods.ByName("GetIDTokenNonce")),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceSignInWithIDTokenHandler := connect.NewUnaryHandler(
+		AuthServiceSignInWithIDTokenProcedure,
+		svc.SignInWithIDToken,
+		connect.WithSchema(authServiceMethods.ByName("SignInWithIDToken")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/yodauth.v1.AuthService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AuthServiceStartEmailLinkProcedure:
@@ -483,6 +537,10 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 			authServiceListGrantsHandler.ServeHTTP(w, r)
 		case AuthServiceRevokeGrantProcedure:
 			authServiceRevokeGrantHandler.ServeHTTP(w, r)
+		case AuthServiceGetIDTokenNonceProcedure:
+			authServiceGetIDTokenNonceHandler.ServeHTTP(w, r)
+		case AuthServiceSignInWithIDTokenProcedure:
+			authServiceSignInWithIDTokenHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -550,4 +608,12 @@ func (UnimplementedAuthServiceHandler) ListGrants(context.Context, *connect.Requ
 
 func (UnimplementedAuthServiceHandler) RevokeGrant(context.Context, *connect.Request[v1.RevokeGrantRequest]) (*connect.Response[v1.RevokeGrantResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("yodauth.v1.AuthService.RevokeGrant is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) GetIDTokenNonce(context.Context, *connect.Request[v1.GetIDTokenNonceRequest]) (*connect.Response[v1.GetIDTokenNonceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("yodauth.v1.AuthService.GetIDTokenNonce is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) SignInWithIDToken(context.Context, *connect.Request[v1.SignInWithIDTokenRequest]) (*connect.Response[v1.SignInWithIDTokenResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("yodauth.v1.AuthService.SignInWithIDToken is not implemented"))
 }

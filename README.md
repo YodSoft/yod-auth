@@ -4,8 +4,8 @@ Embeddable authentication for Go services that speak ConnectRPC, with Flutter (a
 TypeScript) clients. You run it inside your own backend, on your own database. There is no hosted
 service and no per-user fee.
 
-> **Status: v0, phase 2.** E-mail links, sessions and the OAuth server for assistants (MCP)
-> work; the API may still change. The design
+> **Status: v0, phase 3.** E-mail links, sessions, the OAuth server for assistants (MCP) and
+> sign-in with Google and Apple work; the API may still change. The design
 > is in [`docs/DESIGN.md`](docs/DESIGN.md).
 
 ## Quick start
@@ -36,6 +36,8 @@ log.Fatal(http.ListenAndServe(":8080", srv.Middleware(mux)))
 `pgstore` is a separate module, so `pgx` is only in your build if you use it. To let assistants
 (MCP clients) act for people, set `Config.OAuth`, mount `srv.OAuth().Handler()` at the root of the
 API host outside the middleware, and wrap your MCP endpoint in `srv.OAuth().Guard(scope, h)`.
+For Google and Apple sign-in, set `Config.IDToken`; with Apple on the web or Android, mount
+`srv.IDToken().AppleCallback()` at Apple's redirect URI, outside the middleware.
 
 Inside your handlers, `yodauth.RequirePrincipal(ctx)` says who is calling. The Dart client is in
 [`clients/dart`](clients/dart).
@@ -43,7 +45,6 @@ Inside your handlers, `yodauth.RequirePrincipal(ctx)` says who is calling. The D
 ## Planned
 
 - Passwords with Argon2id, including import of bcrypt hashes.
-- Sign in with Google and Apple from native SDKs, verified server-side.
 - Passkeys, after v0.
 
 ## Not planned

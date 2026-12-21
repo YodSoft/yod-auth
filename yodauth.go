@@ -40,6 +40,8 @@ type Method string
 // Methods. Later phases add password and id_token.
 const (
 	MethodEmailLink Method = "email_link"
+	// MethodIDToken is a sign-in with a Google or Apple ID token.
+	MethodIDToken Method = "id_token"
 	// MethodOAuth marks an assistant's access token from mcpoauth.
 	MethodOAuth Method = "oauth"
 	// MethodLegacy marks a session traded for a token of the identity provider the product is

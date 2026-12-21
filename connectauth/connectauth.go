@@ -21,6 +21,7 @@ import (
 
 	yodauth "github.com/YodSoft/yod-auth"
 	"github.com/YodSoft/yod-auth/emaillink"
+	"github.com/YodSoft/yod-auth/idtoken"
 	"github.com/YodSoft/yod-auth/mcpoauth"
 	"github.com/YodSoft/yod-auth/proto/yodauth/v1/yodauthv1connect"
 	"github.com/YodSoft/yod-auth/session"
@@ -63,6 +64,9 @@ type Config struct {
 	// OAuth turns on the authorization server for assistants (MCP clients). Optional. Store,
 	// ClientIP, StepUp, Events, Now and Random default to this Config's.
 	OAuth *mcpoauth.Config
+	// IDToken turns on sign-in with Google and Apple. Optional. Admission and OnSubjectCreated
+	// default to EmailLink's; StepUp, Events, Now and Random to this Config's.
+	IDToken *idtoken.Config
 
 	Events yodauth.Events
 	Now    func() time.Time
@@ -75,6 +79,7 @@ type Server struct {
 	sessions   *session.Manager
 	links      *emaillink.Flow
 	oauth      *mcpoauth.Server
+	idt        *idtoken.Flow
 	public     map[string]bool
 	assistants map[string]bool
 	cookie     string
@@ -161,12 +166,30 @@ func New(cfg Config) (*Server, error) {
 			return nil, errors.New("connectauth: the OAuth access prefix equals the session prefix")
 		}
 	}
+	if cfg.IDToken != nil {
+		ic := *cfg.IDToken
+		if ic.Admission == nil {
+			ic.Admission = cfg.EmailLink.Admission
+		}
+		if ic.OnSubjectCreated == nil {
+			ic.OnSubjectCreated = cfg.EmailLink.OnSubjectCreated
+		}
+		if ic.StepUp == 0 {
+			ic.StepUp = cfg.StepUp
+		}
+		ic.Now, ic.Random, ic.Events = orNow(ic.Now, cfg.Now), orRand(ic.Random, cfg.Random), orEvents(ic.Events, cfg.Events)
+		if s.idt, err = idtoken.New(st, s.sessions, ic); err != nil {
+			return nil, err
+		}
+	}
 	s.public = map[string]bool{
 		yodauthv1connect.AuthServiceStartEmailLinkProcedure:      true,
 		yodauthv1connect.AuthServiceDescribeEmailLinkProcedure:   true,
 		yodauthv1connect.AuthServiceRedeemEmailLinkProcedure:     true,
 		yodauthv1connect.AuthServiceRedeemShortCodeProcedure:     true,
 		yodauthv1connect.AuthServiceExchangeLegacyTokenProcedure: true,
+		yodauthv1connect.AuthServiceGetIDTokenNonceProcedure:     true,
+		yodauthv1connect.AuthServiceSignInWithIDTokenProcedure:   true,
 	}
 	for _, p := range cfg.Public {
 		s.public[p] = true
@@ -251,6 +274,10 @@ func (s *Server) Links() *emaillink.Flow { return s.links }
 // Handler at the root of the API host, outside Middleware, and wrap the MCP endpoint in its Guard.
 func (s *Server) OAuth() *mcpoauth.Server { return s.oauth }
 
+// IDToken is the Google and Apple sign-in, nil unless Config.IDToken is set. With Apple's web
+// flow, mount its AppleCallback at AppleConfig.RedirectURI, outside Middleware.
+func (s *Server) IDToken() *idtoken.Flow { return s.idt }
+
 // prefixProbe is a well-formed token with the prefix p, to ask Owns whether two prefixes clash.
 func prefixProbe(p string) string { return p + "_" + strings.Repeat("A", 43) }
 
@@ -297,7 +324,16 @@ func (s *Server) DisableSubject(ctx context.Context, subjectID string) error {
 
 // DeleteSubject removes a subject and everything stored below it. The product deletes its own
 // rows in the same transaction by calling this from inside its own Store.Tx.InTx.
+//
+// With Apple configured it first revokes the subject's Apple sign-in, as Apple requires of apps
+// that delete accounts. That is a call to Apple, so it happens before the transaction; if it
+// fails nothing is deleted and the error is returned, for the product to retry.
 func (s *Server) DeleteSubject(ctx context.Context, subjectID string) error {
+	if s.idt != nil {
+		if err := s.idt.RevokeApple(ctx, subjectID); err != nil {
+			return err
+		}
+	}
 	err := s.cfg.Store.Tx.InTx(ctx, func(ctx context.Context) error {
 		if err := s.RevokeAll(ctx, subjectID); err != nil {
 			return err

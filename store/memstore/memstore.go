@@ -32,6 +32,7 @@ func New(now func() time.Time) store.Store {
 		windows:   map[string]window{},
 		grants:    map[string]store.GrantRow{},
 		otokens:   map[string]otoken{},
+		xtokens:   map[[2]string][]byte{},
 	}
 	return store.Store{
 		Tx:         (*txs)(m),
@@ -41,7 +42,8 @@ func New(now func() time.Time) store.Store {
 		Ephemeral:  (*ephemeral)(m),
 		Limiter:    (*limiter)(m),
 
-		OAuthGrants: (*grants)(m),
+		OAuthGrants:    (*grants)(m),
+		ExternalTokens: (*xtokens)(m),
 	}
 }
 
@@ -68,6 +70,7 @@ type mem struct {
 	windows   map[string]window
 	grants    map[string]store.GrantRow
 	otokens   map[string]otoken // by string(hash)
+	xtokens   map[[2]string][]byte
 }
 
 // otoken is an OAuth token row: access or refresh.
@@ -113,10 +116,10 @@ func (m *mem) snapshot(ctx context.Context) {
 	}
 	subjects, byEmail, external := maps.Clone(m.subjects), maps.Clone(m.byEmail), maps.Clone(m.external)
 	sessions, passwords := maps.Clone(m.sessions), maps.Clone(m.passwords)
-	grants, otokens := maps.Clone(m.grants), maps.Clone(m.otokens)
+	grants, otokens, xtokens := maps.Clone(m.grants), maps.Clone(m.otokens), maps.Clone(m.xtokens)
 	log.undo = append(log.undo, func() {
 		m.subjects, m.byEmail, m.external, m.sessions, m.passwords = subjects, byEmail, external, sessions, passwords
-		m.grants, m.otokens = grants, otokens
+		m.grants, m.otokens, m.xtokens = grants, otokens, xtokens
 	})
 }
 
@@ -261,6 +264,11 @@ func (m *identities) Delete(ctx context.Context, id string) error {
 	for k, t := range m.otokens {
 		if _, ok := m.grants[t.row.GrantID]; !ok {
 			delete(m.otokens, k)
+		}
+	}
+	for k := range m.xtokens {
+		if k[0] == id {
+			delete(m.xtokens, k)
 		}
 	}
 	return nil
@@ -582,4 +590,31 @@ func (m *grants) ListFor(_ context.Context, subjectID string) ([]store.GrantRow,
 		}
 	}
 	return out, nil
+}
+
+type xtokens mem
+
+func (m *xtokens) Put(ctx context.Context, subjectID, issuer string, sealed []byte) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	(*mem)(m).snapshot(ctx)
+	if _, ok := m.subjects[subjectID]; !ok {
+		return store.ErrNotFound
+	}
+	m.xtokens[[2]string{subjectID, issuer}] = bytes.Clone(sealed)
+	return nil
+}
+
+func (m *xtokens) Get(_ context.Context, subjectID, issuer string) ([]byte, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return bytes.Clone(m.xtokens[[2]string{subjectID, issuer}]), nil
+}
+
+func (m *xtokens) Delete(ctx context.Context, subjectID, issuer string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	(*mem)(m).snapshot(ctx)
+	delete(m.xtokens, [2]string{subjectID, issuer})
+	return nil
 }

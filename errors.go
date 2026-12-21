@@ -28,6 +28,10 @@ const (
 	// ReasonRequestGone: an assistant's authorization request is unknown, decided, expired, or
 	// was started in another browser.
 	ReasonRequestGone Reason = 14
+	// ReasonEmailProofRequired: an ID token names the address of an existing subject but its
+	// provider does not vouch for that address today. The person signs in by e-mail link first
+	// and then signs in with the provider again, which links it.
+	ReasonEmailProofRequired Reason = 15
 )
 
 var reasonNames = map[Reason]string{
@@ -46,6 +50,7 @@ var reasonNames = map[Reason]string{
 	ReasonAssistantRefused:    "assistant_refused",
 	ReasonUnavailable:         "unavailable",
 	ReasonRequestGone:         "request_gone",
+	ReasonEmailProofRequired:  "email_proof_required",
 }
 
 func (r Reason) String() string {
@@ -95,6 +100,8 @@ var (
 	ErrUnavailable = &Error{Reason: ReasonUnavailable}
 	// ErrRequestGone: see ReasonRequestGone. The consent screen asks the assistant to start over.
 	ErrRequestGone = &Error{Reason: ReasonRequestGone}
+	// ErrEmailProofRequired: see ReasonEmailProofRequired.
+	ErrEmailProofRequired = &Error{Reason: ReasonEmailProofRequired}
 )
 
 // RateLimited returns an ErrRateLimited carrying when to retry.

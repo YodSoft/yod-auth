@@ -2323,6 +2323,356 @@ class RevokeGrantResponse extends $pb.GeneratedMessage {
   static RevokeGrantResponse? _defaultInstance;
 }
 
+class GetIDTokenNonceRequest extends $pb.GeneratedMessage {
+  factory GetIDTokenNonceRequest() => GetIDTokenNonceRequest._();
+
+  GetIDTokenNonceRequest._();
+
+  factory GetIDTokenNonceRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetIDTokenNonceRequest()..mergeFromBuffer(data, registry);
+  factory GetIDTokenNonceRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetIDTokenNonceRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetIDTokenNonceRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: GetIDTokenNonceRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetIDTokenNonceRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetIDTokenNonceRequest copyWith(
+          void Function(GetIDTokenNonceRequest) updates) =>
+      super.copyWith((message) => updates(message as GetIDTokenNonceRequest))
+          as GetIDTokenNonceRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetIDTokenNonceRequest() / GetIDTokenNonceRequest.new instead')
+  static GetIDTokenNonceRequest create() => GetIDTokenNonceRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetIDTokenNonceRequest._();
+  @$core.override
+  GetIDTokenNonceRequest createEmptyInstance() => GetIDTokenNonceRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetIDTokenNonceRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetIDTokenNonceRequest>(
+          GetIDTokenNonceRequest.$_createMessage);
+  static GetIDTokenNonceRequest? _defaultInstance;
+}
+
+class GetIDTokenNonceResponse extends $pb.GeneratedMessage {
+  factory GetIDTokenNonceResponse({
+    $core.String? nonce,
+    $0.Timestamp? expiresAt,
+  }) {
+    final result = GetIDTokenNonceResponse._();
+    if (nonce != null) result.nonce = nonce;
+    if (expiresAt != null) result.expiresAt = expiresAt;
+    return result;
+  }
+
+  GetIDTokenNonceResponse._();
+
+  factory GetIDTokenNonceResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetIDTokenNonceResponse()..mergeFromBuffer(data, registry);
+  factory GetIDTokenNonceResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetIDTokenNonceResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetIDTokenNonceResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: GetIDTokenNonceResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'nonce')
+    ..aOM<$0.Timestamp>(2, _omitFieldNames ? '' : 'expiresAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetIDTokenNonceResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetIDTokenNonceResponse copyWith(
+          void Function(GetIDTokenNonceResponse) updates) =>
+      super.copyWith((message) => updates(message as GetIDTokenNonceResponse))
+          as GetIDTokenNonceResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetIDTokenNonceResponse() / GetIDTokenNonceResponse.new instead')
+  static GetIDTokenNonceResponse create() => GetIDTokenNonceResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetIDTokenNonceResponse._();
+  @$core.override
+  GetIDTokenNonceResponse createEmptyInstance() => GetIDTokenNonceResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetIDTokenNonceResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetIDTokenNonceResponse>(
+          GetIDTokenNonceResponse.$_createMessage);
+  static GetIDTokenNonceResponse? _defaultInstance;
+
+  /// The raw nonce. Send it back unchanged in SignInWithIDTokenRequest.
+  @$pb.TagNumber(1)
+  $core.String get nonce => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set nonce($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNonce() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNonce() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $0.Timestamp get expiresAt => $_getN(1);
+  @$pb.TagNumber(2)
+  set expiresAt($0.Timestamp value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasExpiresAt() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearExpiresAt() => $_clearField(2);
+  @$pb.TagNumber(2)
+  $0.Timestamp ensureExpiresAt() => $_ensure(1);
+}
+
+class SignInWithIDTokenRequest extends $pb.GeneratedMessage {
+  factory SignInWithIDTokenRequest({
+    IDTokenProvider? provider,
+    $core.String? idToken,
+    $core.String? nonce,
+    $core.String? authorizationCode,
+    $core.String? appleState,
+  }) {
+    final result = SignInWithIDTokenRequest._();
+    if (provider != null) result.provider = provider;
+    if (idToken != null) result.idToken = idToken;
+    if (nonce != null) result.nonce = nonce;
+    if (authorizationCode != null) result.authorizationCode = authorizationCode;
+    if (appleState != null) result.appleState = appleState;
+    return result;
+  }
+
+  SignInWithIDTokenRequest._();
+
+  factory SignInWithIDTokenRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SignInWithIDTokenRequest()..mergeFromBuffer(data, registry);
+  factory SignInWithIDTokenRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SignInWithIDTokenRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SignInWithIDTokenRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: SignInWithIDTokenRequest.$_createMessage)
+    ..aE<IDTokenProvider>(1, _omitFieldNames ? '' : 'provider',
+        enumValues: IDTokenProvider.values)
+    ..aOS(2, _omitFieldNames ? '' : 'idToken')
+    ..aOS(3, _omitFieldNames ? '' : 'nonce')
+    ..aOS(4, _omitFieldNames ? '' : 'authorizationCode')
+    ..aOS(5, _omitFieldNames ? '' : 'appleState')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignInWithIDTokenRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignInWithIDTokenRequest copyWith(
+          void Function(SignInWithIDTokenRequest) updates) =>
+      super.copyWith((message) => updates(message as SignInWithIDTokenRequest))
+          as SignInWithIDTokenRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SignInWithIDTokenRequest() / SignInWithIDTokenRequest.new instead')
+  static SignInWithIDTokenRequest create() => SignInWithIDTokenRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SignInWithIDTokenRequest._();
+  @$core.override
+  SignInWithIDTokenRequest createEmptyInstance() =>
+      SignInWithIDTokenRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SignInWithIDTokenRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SignInWithIDTokenRequest>(
+          SignInWithIDTokenRequest.$_createMessage);
+  static SignInWithIDTokenRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  IDTokenProvider get provider => $_getN(0);
+  @$pb.TagNumber(1)
+  set provider(IDTokenProvider value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasProvider() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearProvider() => $_clearField(1);
+
+  /// The ID token from the provider's SDK. Empty with apple_state.
+  @$pb.TagNumber(2)
+  $core.String get idToken => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set idToken($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasIdToken() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearIdToken() => $_clearField(2);
+
+  /// The raw nonce from GetIDTokenNonce.
+  @$pb.TagNumber(3)
+  $core.String get nonce => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set nonce($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNonce() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNonce() => $_clearField(3);
+
+  /// Apple's authorization code, so the server can revoke the app's access when the subject is
+  /// deleted.
+  @$pb.TagNumber(4)
+  $core.String get authorizationCode => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set authorizationCode($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAuthorizationCode() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAuthorizationCode() => $_clearField(4);
+
+  /// The state Apple's web flow returned to the product's page; the token waits on the server.
+  @$pb.TagNumber(5)
+  $core.String get appleState => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set appleState($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasAppleState() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearAppleState() => $_clearField(5);
+}
+
+class SignInWithIDTokenResponse extends $pb.GeneratedMessage {
+  factory SignInWithIDTokenResponse({
+    Subject? subject,
+    $core.bool? created,
+    $core.bool? linked,
+    Session? session,
+    $core.String? token,
+  }) {
+    final result = SignInWithIDTokenResponse._();
+    if (subject != null) result.subject = subject;
+    if (created != null) result.created = created;
+    if (linked != null) result.linked = linked;
+    if (session != null) result.session = session;
+    if (token != null) result.token = token;
+    return result;
+  }
+
+  SignInWithIDTokenResponse._();
+
+  factory SignInWithIDTokenResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SignInWithIDTokenResponse()..mergeFromBuffer(data, registry);
+  factory SignInWithIDTokenResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SignInWithIDTokenResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SignInWithIDTokenResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: SignInWithIDTokenResponse.$_createMessage)
+    ..aOM<Subject>(1, _omitFieldNames ? '' : 'subject',
+        subBuilder: Subject.$_createMessage)
+    ..aOB(2, _omitFieldNames ? '' : 'created')
+    ..aOB(3, _omitFieldNames ? '' : 'linked')
+    ..aOM<Session>(4, _omitFieldNames ? '' : 'session',
+        subBuilder: Session.$_createMessage)
+    ..aOS(5, _omitFieldNames ? '' : 'token')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignInWithIDTokenResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignInWithIDTokenResponse copyWith(
+          void Function(SignInWithIDTokenResponse) updates) =>
+      super.copyWith((message) => updates(message as SignInWithIDTokenResponse))
+          as SignInWithIDTokenResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SignInWithIDTokenResponse() / SignInWithIDTokenResponse.new instead')
+  static SignInWithIDTokenResponse create() => SignInWithIDTokenResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SignInWithIDTokenResponse._();
+  @$core.override
+  SignInWithIDTokenResponse createEmptyInstance() =>
+      SignInWithIDTokenResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SignInWithIDTokenResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SignInWithIDTokenResponse>(
+          SignInWithIDTokenResponse.$_createMessage);
+  static SignInWithIDTokenResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Subject get subject => $_getN(0);
+  @$pb.TagNumber(1)
+  set subject(Subject value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSubject() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSubject() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Subject ensureSubject() => $_ensure(0);
+
+  /// The subject was created by this sign-in.
+  @$pb.TagNumber(2)
+  $core.bool get created => $_getBF(1);
+  @$pb.TagNumber(2)
+  set created($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCreated() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCreated() => $_clearField(2);
+
+  /// This sign-in linked the provider to the subject.
+  @$pb.TagNumber(3)
+  $core.bool get linked => $_getBF(2);
+  @$pb.TagNumber(3)
+  set linked($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasLinked() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearLinked() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  Session get session => $_getN(3);
+  @$pb.TagNumber(4)
+  set session(Session value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasSession() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearSession() => $_clearField(4);
+  @$pb.TagNumber(4)
+  Session ensureSession() => $_ensure(3);
+
+  /// As in Redemption: empty for browsers, which get a cookie.
+  @$pb.TagNumber(5)
+  $core.String get token => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set token($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasToken() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearToken() => $_clearField(5);
+}
+
 /// Failure is the error detail of every failed call.
 class Failure extends $pb.GeneratedMessage {
   factory Failure({
@@ -2503,6 +2853,20 @@ class AuthServiceApi {
           $pb.ClientContext? ctx, RevokeGrantRequest request) =>
       _client.invoke<RevokeGrantResponse>(
           ctx, 'AuthService', 'RevokeGrant', request, RevokeGrantResponse());
+
+  /// GetIDTokenNonce returns a single-use nonce to put in a Google or Apple sign-in request. Apple
+  /// takes its SHA-256, hex-encoded; Google takes it as is.
+  $async.Future<GetIDTokenNonceResponse> getIDTokenNonce(
+          $pb.ClientContext? ctx, GetIDTokenNonceRequest request) =>
+      _client.invoke<GetIDTokenNonceResponse>(ctx, 'AuthService',
+          'GetIDTokenNonce', request, GetIDTokenNonceResponse());
+
+  /// SignInWithIDToken signs in with an ID token from Google or Apple. Called by a signed-in
+  /// caller with a recent sign-in, it links the provider to the caller instead.
+  $async.Future<SignInWithIDTokenResponse> signInWithIDToken(
+          $pb.ClientContext? ctx, SignInWithIDTokenRequest request) =>
+      _client.invoke<SignInWithIDTokenResponse>(ctx, 'AuthService',
+          'SignInWithIDToken', request, SignInWithIDTokenResponse());
 }
 
 const $core.bool _omitFieldNames =

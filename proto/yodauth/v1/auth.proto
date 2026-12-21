@@ -65,6 +65,20 @@ service AuthService {
 
   // RevokeGrant disconnects one of the caller's assistants at once.
   rpc RevokeGrant(RevokeGrantRequest) returns (RevokeGrantResponse);
+
+  // GetIDTokenNonce returns a single-use nonce to put in a Google or Apple sign-in request. Apple
+  // takes its SHA-256, hex-encoded; Google takes it as is.
+  rpc GetIDTokenNonce(GetIDTokenNonceRequest) returns (GetIDTokenNonceResponse);
+
+  // SignInWithIDToken signs in with an ID token from Google or Apple. Called by a signed-in
+  // caller with a recent sign-in, it links the provider to the caller instead.
+  rpc SignInWithIDToken(SignInWithIDTokenRequest) returns (SignInWithIDTokenResponse);
+}
+
+enum IDTokenProvider {
+  ID_TOKEN_PROVIDER_UNSPECIFIED = 0;
+  ID_TOKEN_PROVIDER_GOOGLE = 1;
+  ID_TOKEN_PROVIDER_APPLE = 2;
 }
 
 enum LinkPurpose {
@@ -242,6 +256,38 @@ message RevokeGrantRequest {
 
 message RevokeGrantResponse {}
 
+message GetIDTokenNonceRequest {}
+
+message GetIDTokenNonceResponse {
+  // The raw nonce. Send it back unchanged in SignInWithIDTokenRequest.
+  string nonce = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+message SignInWithIDTokenRequest {
+  IDTokenProvider provider = 1;
+  // The ID token from the provider's SDK. Empty with apple_state.
+  string id_token = 2;
+  // The raw nonce from GetIDTokenNonce.
+  string nonce = 3;
+  // Apple's authorization code, so the server can revoke the app's access when the subject is
+  // deleted.
+  string authorization_code = 4;
+  // The state Apple's web flow returned to the product's page; the token waits on the server.
+  string apple_state = 5;
+}
+
+message SignInWithIDTokenResponse {
+  Subject subject = 1;
+  // The subject was created by this sign-in.
+  bool created = 2;
+  // This sign-in linked the provider to the subject.
+  bool linked = 3;
+  Session session = 4;
+  // As in Redemption: empty for browsers, which get a cookie.
+  string token = 5;
+}
+
 // Failure is the error detail of every failed call.
 message Failure {
   enum Reason {
@@ -265,6 +311,9 @@ message Failure {
     // The assistant's request is unknown, decided, expired, or from another browser. The
     // assistant must start over.
     REASON_REQUEST_GONE = 14;
+    // The provider does not vouch for the address of an existing account. Sign in by e-mail link,
+    // then call SignInWithIDToken again while signed in to link the provider.
+    REASON_EMAIL_PROOF_REQUIRED = 15;
   }
   Reason reason = 1;
   // Set with REASON_RATE_LIMITED.

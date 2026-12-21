@@ -52,7 +52,8 @@ func New(db DB, opts ...Option) store.Store {
 		Ephemeral:  (*ephemeral)(p),
 		Limiter:    (*limiter)(p),
 
-		OAuthGrants: (*grants)(p),
+		OAuthGrants:    (*grants)(p),
+		ExternalTokens: (*xtokens)(p),
 	}
 }
 
@@ -551,4 +552,28 @@ func (p *grants) ListFor(ctx context.Context, subjectID string) ([]store.GrantRo
 		out = append(out, g)
 	}
 	return out, rows.Err()
+}
+
+type xtokens pg
+
+func (p *xtokens) Put(ctx context.Context, subjectID, issuer string, sealed []byte) error {
+	_, err := (*pg)(p).q(ctx).Exec(ctx,
+		`INSERT INTO yodauth_external_tokens (subject_id, issuer, sealed) VALUES ($1, $2, $3)
+		 ON CONFLICT (subject_id, issuer) DO UPDATE SET sealed = EXCLUDED.sealed`, subjectID, issuer, sealed)
+	return mapErr(err)
+}
+
+func (p *xtokens) Get(ctx context.Context, subjectID, issuer string) ([]byte, error) {
+	var b []byte
+	err := (*pg)(p).q(ctx).QueryRow(ctx,
+		`SELECT sealed FROM yodauth_external_tokens WHERE subject_id = $1 AND issuer = $2`, subjectID, issuer).Scan(&b)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	return b, err
+}
+
+func (p *xtokens) Delete(ctx context.Context, subjectID, issuer string) error {
+	_, err := (*pg)(p).q(ctx).Exec(ctx, `DELETE FROM yodauth_external_tokens WHERE subject_id = $1 AND issuer = $2`, subjectID, issuer)
+	return err
 }

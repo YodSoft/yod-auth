@@ -140,4 +140,22 @@ abstract final class AuthService {
     yodauthv1auth.RevokeGrantRequest.new,
     yodauthv1auth.RevokeGrantResponse.new,
   );
+
+  /// GetIDTokenNonce returns a single-use nonce to put in a Google or Apple sign-in request. Apple
+  /// takes its SHA-256, hex-encoded; Google takes it as is.
+  static const getIDTokenNonce = connect.Spec(
+    '/$name/GetIDTokenNonce',
+    connect.StreamType.unary,
+    yodauthv1auth.GetIDTokenNonceRequest.new,
+    yodauthv1auth.GetIDTokenNonceResponse.new,
+  );
+
+  /// SignInWithIDToken signs in with an ID token from Google or Apple. Called by a signed-in
+  /// caller with a recent sign-in, it links the provider to the caller instead.
+  static const signInWithIDToken = connect.Spec(
+    '/$name/SignInWithIDToken',
+    connect.StreamType.unary,
+    yodauthv1auth.SignInWithIDTokenRequest.new,
+    yodauthv1auth.SignInWithIDTokenResponse.new,
+  );
 }

@@ -1,6 +1,6 @@
 # yod-auth — design
 
-Status: v0. Phases 1 and 2 (§15) are implemented; §17 records what implementing them decided. This document is the contract; change it in the same change that changes the design.
+Status: v0. Phases 1 to 3 (§15) are implemented; §17 records what implementing them decided. This document is the contract; change it in the same change that changes the design.
 
 ## 1. What this is
 
@@ -146,9 +146,9 @@ type OAuthGrants interface {
 // ExternalTokens holds provider tokens the library must keep (Apple's refresh token, needed to
 // revoke on account deletion). Values arrive already encrypted with the product's key.
 type ExternalTokens interface {
-    Put(ctx, subjectID, issuer string, sealed []byte) error
-    Get(ctx, subjectID, issuer string) ([]byte, error)
-    Delete(ctx, subjectID, issuer string) error
+    Put(ctx, subjectID, issuer string, sealed []byte) error // replaces; ErrNotFound without the subject
+    Get(ctx, subjectID, issuer string) ([]byte, error)       // nil, nil when there is none
+    Delete(ctx, subjectID, issuer string) error              // a missing one is not an error
 }
 
 // Ephemeral is short-lived state with a TTL: pending OAuth requests, authorization codes,
@@ -433,7 +433,8 @@ person with a token the person granted and can revoke.
     Google account on the company address).
   - Apple: private-relay addresses are distinct e-mails and never link; other Apple addresses
     follow the same rule as non-vouched Google ones.
-  - Otherwise the person proves the mailbox with a fresh e-mail link first, then the link is made.
+  - Otherwise the person proves the mailbox with a fresh e-mail link first, then the link is made
+    (`REASON_EMAIL_PROOF_REQUIRED` says so; §17, phase 3).
 - **Apple account deletion:** the App Store requires revoking the Apple token when an account is
   deleted.
   - The library exchanges the authorization code at sign-in for an Apple refresh token, stored
@@ -638,3 +639,37 @@ literally.
 - **Not built:** token revocation (RFC 7009) and introspection. A person revokes from the
   product's screen (`RevokeGrant`); an assistant that wants to disconnect stops using its tokens.
 
+### Phase 3 (`idtoken`)
+
+- **Wire contract.** `GetIDTokenNonce` and `SignInWithIDToken` (provider, `id_token`, raw nonce,
+  Apple's `authorization_code`, or `apple_state` for Apple's web flow) on the AuthService; both
+  run without a principal. `REASON_EMAIL_PROOF_REQUIRED` (15, `FailedPrecondition`) is new.
+- **Mounting.** `connectauth.Config.IDToken` turns it on; `Admission` and `OnSubjectCreated`
+  default to `EmailLink`'s. `Server.IDToken().AppleCallback()` is mounted at Apple's redirect URI
+  **outside** `connectauth.Middleware`, whose cross-origin protection would refuse Apple's
+  `POST`.
+- **Proving the mailbox, as built.** A token whose address the provider does not vouch for, on an
+  existing subject, answers `REASON_EMAIL_PROOF_REQUIRED`. The person signs in by e-mail link and
+  calls `SignInWithIDToken` again with that session: a signed-in caller with a recent sign-in
+  (the step-up window) links the provider to its own subject, whatever address the token names.
+  An assistant's token never links. A provider account already linked to another subject answers
+  `REASON_EXISTS`.
+- **New subjects from unvouched addresses** are created with the address **unverified**, so a
+  later e-mail link for it claims the subject (as §7's first redemption does) and unlinks the
+  provider. A vouched token for an unverified existing subject claims it the same way: the
+  password and other provider links go, and the address becomes verified.
+- **One issuer string per provider.** Google signs with `https://accounts.google.com` and
+  `accounts.google.com`; both are accepted and stored as the first, so `(iss, sub)` never splits.
+- **`AdmissionRequest.EmailVouched`** tells `Admission` whether the provider vouched for the
+  address, for products that admit by e-mail domain.
+- **The nonce is spent before verification**, whatever follows: one nonce, one attempt. The
+  Apple web flow's `state` slot is taken on use only to free it; its single use comes from the
+  nonce in the token it holds.
+- **Apple's refresh token.** A failed code exchange does not fail the sign-in, which already
+  happened; it emits `EventAppleTokenFailed`, because without the token deletion cannot revoke.
+  `DeleteSubject` revokes before its transaction and deletes nothing when Apple cannot be told,
+  so the product retries. Tokens are sealed with the product's `Sealer`; `NewAESSealer` is
+  AES-256-GCM.
+- **Verification** uses `go-oidc` for signatures and key caching only; issuer, audience (any of
+  the configured client IDs), expiry and `iat` (with `Skew`, default 1 minute) are checked by the
+  library.
