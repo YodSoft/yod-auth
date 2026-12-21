@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+- Requires Go 1.27.
 - Phase 1: subjects, typed errors and hooks (`yodauth`); opaque sessions with
   lifetimes per transport (`session`); sign-in and e-mail change links with short codes,
   `Describe`, route names and generations (`emaillink`); `connectauth` with the fail-closed

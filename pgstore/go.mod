@@ -1,6 +1,6 @@
 module github.com/YodSoft/yod-auth/pgstore
 
-go 1.26.0
+go 1.27.0
 
 require (
 	github.com/YodSoft/yod-auth v0.0.0

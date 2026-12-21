@@ -84,8 +84,8 @@ Each product runs its own copy inside its own backend process. There is no share
 Dependencies are kept to: the standard library, `golang.org/x/crypto`, `golang.org/x/net/idna`,
 `golang.org/x/text/unicode/norm`, `connectrpc.com/connect`, `google.golang.org/protobuf` (the
 generated wire code), `github.com/coreos/go-oidc/v3`, and later `github.com/go-webauthn/webauthn`.
-The module needs Go 1.26 (`net/http.CrossOriginProtection`, and the current `connect`). `pgstore` adds `pgx` in its own module, so products that
-bring their own `Store` never download it. A new dependency needs a reason in the PR. CI builds with the latest Go 1.26
+The module needs Go 1.27. `pgstore` adds `pgx` in its own module, so products that
+bring their own `Store` never download it. A new dependency needs a reason in the PR. CI builds with the latest Go 1.27
 patch release, because `govulncheck` reports the standard library fixes of every earlier one.
 
 ## 4. Storage
