@@ -37,11 +37,13 @@ type NewSubject struct {
 // Method names how a session was obtained.
 type Method string
 
-// Methods. Later phases add password and id_token.
+// Methods.
 const (
 	MethodEmailLink Method = "email_link"
 	// MethodIDToken is a sign-in with a Google or Apple ID token.
 	MethodIDToken Method = "id_token"
+	// MethodPassword is a sign-in with an e-mail and password.
+	MethodPassword Method = "password"
 	// MethodOAuth marks an assistant's access token from mcpoauth.
 	MethodOAuth Method = "oauth"
 	// MethodLegacy marks a session traded for a token of the identity provider the product is

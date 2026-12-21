@@ -158,4 +158,33 @@ abstract final class AuthService {
     yodauthv1auth.SignInWithIDTokenRequest.new,
     yodauthv1auth.SignInWithIDTokenResponse.new,
   );
+
+  /// StartPasswordReset e-mails a reset link and short code. It answers the same whether or not
+  /// the address is known. Redeeming the link removes the password, ends every session and
+  /// assistant, and signs the person in (purpose LINK_PURPOSE_RESET_PASSWORD), for the app to ask
+  /// for a new password with SetPassword.
+  static const startPasswordReset = connect.Spec(
+    '/$name/StartPasswordReset',
+    connect.StreamType.unary,
+    yodauthv1auth.StartPasswordResetRequest.new,
+    yodauthv1auth.StartPasswordResetResponse.new,
+  );
+
+  /// SignInWithPassword signs in with an e-mail and password. A wrong password, an unknown
+  /// address and an address without a password all fail with REASON_INVALID_CREDENTIALS.
+  static const signInWithPassword = connect.Spec(
+    '/$name/SignInWithPassword',
+    connect.StreamType.unary,
+    yodauthv1auth.SignInWithPasswordRequest.new,
+    yodauthv1auth.SignInWithPasswordResponse.new,
+  );
+
+  /// SetPassword sets the caller's password and ends the caller's other sessions. It needs a recent
+  /// sign-in.
+  static const setPassword = connect.Spec(
+    '/$name/SetPassword',
+    connect.StreamType.unary,
+    yodauthv1auth.SetPasswordRequest.new,
+    yodauthv1auth.SetPasswordResponse.new,
+  );
 }

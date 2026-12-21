@@ -283,4 +283,33 @@ void main() {
       'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
     );
   });
+
+  test('password sign-in stores the token', () async {
+    final store = MemorySessionStore();
+    final transport =
+        FakeTransportBuilder()
+            .unary(specs.AuthService.signInWithPassword, (req, ctx) {
+              if (req.password != 'right') {
+                throw failure(
+                  Code.unauthenticated,
+                  Failure_Reason.REASON_INVALID_CREDENTIALS,
+                );
+              }
+              return SignInWithPasswordResponse(token: 'exs_p');
+            })
+            .unary(
+              specs.AuthService.startPasswordReset,
+              (req, ctx) => StartPasswordResetResponse(flowId: 'f1'),
+            )
+            .build();
+    final auth = YodAuth(transport, store);
+    await expectLater(
+      auth.signInWithPassword('ana@example.com', 'wrong'),
+      throwsA(predicate(YodAuth.isInvalidCredentials)),
+    );
+    expect(await store.read(), isNull);
+    await auth.signInWithPassword('ana@example.com', 'right');
+    expect(await store.read(), 'exs_p');
+    expect(await auth.startPasswordReset('ana@example.com'), 'f1');
+  });
 }

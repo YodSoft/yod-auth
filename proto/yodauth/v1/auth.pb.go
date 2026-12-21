@@ -150,6 +150,13 @@ const (
 	// The provider does not vouch for the address of an existing account. Sign in by e-mail link,
 	// then call SignInWithIDToken again while signed in to link the provider.
 	Failure_REASON_EMAIL_PROOF_REQUIRED Failure_Reason = 15
+	// The e-mail and password do not match. It does not say which is wrong.
+	Failure_REASON_INVALID_CREDENTIALS Failure_Reason = 16
+	// A new password breaks the policy: fewer characters than the minimum, more than 256 bytes,
+	// or on the product's blocklist.
+	Failure_REASON_PASSWORD_TOO_SHORT Failure_Reason = 17
+	Failure_REASON_PASSWORD_TOO_LONG  Failure_Reason = 18
+	Failure_REASON_PASSWORD_BLOCKED   Failure_Reason = 19
 )
 
 // Enum value maps for Failure_Reason.
@@ -171,6 +178,10 @@ var (
 		13: "REASON_UNAVAILABLE",
 		14: "REASON_REQUEST_GONE",
 		15: "REASON_EMAIL_PROOF_REQUIRED",
+		16: "REASON_INVALID_CREDENTIALS",
+		17: "REASON_PASSWORD_TOO_SHORT",
+		18: "REASON_PASSWORD_TOO_LONG",
+		19: "REASON_PASSWORD_BLOCKED",
 	}
 	Failure_Reason_value = map[string]int32{
 		"REASON_UNSPECIFIED":           0,
@@ -189,6 +200,10 @@ var (
 		"REASON_UNAVAILABLE":           13,
 		"REASON_REQUEST_GONE":          14,
 		"REASON_EMAIL_PROOF_REQUIRED":  15,
+		"REASON_INVALID_CREDENTIALS":   16,
+		"REASON_PASSWORD_TOO_SHORT":    17,
+		"REASON_PASSWORD_TOO_LONG":     18,
+		"REASON_PASSWORD_BLOCKED":      19,
 	}
 )
 
@@ -216,7 +231,7 @@ func (x Failure_Reason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Failure_Reason.Descriptor instead.
 func (Failure_Reason) EnumDescriptor() ([]byte, []int) {
-	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{38, 0}
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{44, 0}
 }
 
 type Subject struct {
@@ -2187,6 +2202,296 @@ func (x *SignInWithIDTokenResponse) GetToken() string {
 	return ""
 }
 
+type StartPasswordResetRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Email         string                 `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty"`
+	Route         string                 `protobuf:"bytes,2,opt,name=route,proto3" json:"route,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartPasswordResetRequest) Reset() {
+	*x = StartPasswordResetRequest{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartPasswordResetRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartPasswordResetRequest) ProtoMessage() {}
+
+func (x *StartPasswordResetRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartPasswordResetRequest.ProtoReflect.Descriptor instead.
+func (*StartPasswordResetRequest) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *StartPasswordResetRequest) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+func (x *StartPasswordResetRequest) GetRoute() string {
+	if x != nil {
+		return x.Route
+	}
+	return ""
+}
+
+type StartPasswordResetResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// As in StartEmailLinkResponse: RedeemShortCode needs it.
+	FlowId        string `protobuf:"bytes,1,opt,name=flow_id,json=flowId,proto3" json:"flow_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartPasswordResetResponse) Reset() {
+	*x = StartPasswordResetResponse{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartPasswordResetResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartPasswordResetResponse) ProtoMessage() {}
+
+func (x *StartPasswordResetResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartPasswordResetResponse.ProtoReflect.Descriptor instead.
+func (*StartPasswordResetResponse) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *StartPasswordResetResponse) GetFlowId() string {
+	if x != nil {
+		return x.FlowId
+	}
+	return ""
+}
+
+type SignInWithPasswordRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Email         string                 `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty"`
+	Password      string                 `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SignInWithPasswordRequest) Reset() {
+	*x = SignInWithPasswordRequest{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SignInWithPasswordRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SignInWithPasswordRequest) ProtoMessage() {}
+
+func (x *SignInWithPasswordRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SignInWithPasswordRequest.ProtoReflect.Descriptor instead.
+func (*SignInWithPasswordRequest) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *SignInWithPasswordRequest) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+func (x *SignInWithPasswordRequest) GetPassword() string {
+	if x != nil {
+		return x.Password
+	}
+	return ""
+}
+
+type SignInWithPasswordResponse struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Subject *Subject               `protobuf:"bytes,1,opt,name=subject,proto3" json:"subject,omitempty"`
+	Session *Session               `protobuf:"bytes,2,opt,name=session,proto3" json:"session,omitempty"`
+	// As in Redemption: empty for browsers, which get a cookie.
+	Token         string `protobuf:"bytes,3,opt,name=token,proto3" json:"token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SignInWithPasswordResponse) Reset() {
+	*x = SignInWithPasswordResponse{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SignInWithPasswordResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SignInWithPasswordResponse) ProtoMessage() {}
+
+func (x *SignInWithPasswordResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SignInWithPasswordResponse.ProtoReflect.Descriptor instead.
+func (*SignInWithPasswordResponse) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *SignInWithPasswordResponse) GetSubject() *Subject {
+	if x != nil {
+		return x.Subject
+	}
+	return nil
+}
+
+func (x *SignInWithPasswordResponse) GetSession() *Session {
+	if x != nil {
+		return x.Session
+	}
+	return nil
+}
+
+func (x *SignInWithPasswordResponse) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+type SetPasswordRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Password      string                 `protobuf:"bytes,1,opt,name=password,proto3" json:"password,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetPasswordRequest) Reset() {
+	*x = SetPasswordRequest{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetPasswordRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetPasswordRequest) ProtoMessage() {}
+
+func (x *SetPasswordRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetPasswordRequest.ProtoReflect.Descriptor instead.
+func (*SetPasswordRequest) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *SetPasswordRequest) GetPassword() string {
+	if x != nil {
+		return x.Password
+	}
+	return ""
+}
+
+type SetPasswordResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetPasswordResponse) Reset() {
+	*x = SetPasswordResponse{}
+	mi := &file_yodauth_v1_auth_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetPasswordResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetPasswordResponse) ProtoMessage() {}
+
+func (x *SetPasswordResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_yodauth_v1_auth_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetPasswordResponse.ProtoReflect.Descriptor instead.
+func (*SetPasswordResponse) Descriptor() ([]byte, []int) {
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{43}
+}
+
 // Failure is the error detail of every failed call.
 type Failure struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
@@ -2199,7 +2504,7 @@ type Failure struct {
 
 func (x *Failure) Reset() {
 	*x = Failure{}
-	mi := &file_yodauth_v1_auth_proto_msgTypes[38]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2211,7 +2516,7 @@ func (x *Failure) String() string {
 func (*Failure) ProtoMessage() {}
 
 func (x *Failure) ProtoReflect() protoreflect.Message {
-	mi := &file_yodauth_v1_auth_proto_msgTypes[38]
+	mi := &file_yodauth_v1_auth_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2224,7 +2529,7 @@ func (x *Failure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Failure.ProtoReflect.Descriptor instead.
 func (*Failure) Descriptor() ([]byte, []int) {
-	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{38}
+	return file_yodauth_v1_auth_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *Failure) GetReason() Failure_Reason {
@@ -2375,11 +2680,26 @@ const file_yodauth_v1_auth_proto_rawDesc = "" +
 	"\acreated\x18\x02 \x01(\bR\acreated\x12\x16\n" +
 	"\x06linked\x18\x03 \x01(\bR\x06linked\x12-\n" +
 	"\asession\x18\x04 \x01(\v2\x13.yodauth.v1.SessionR\asession\x12\x14\n" +
-	"\x05token\x18\x05 \x01(\tR\x05token\"\xa1\x04\n" +
+	"\x05token\x18\x05 \x01(\tR\x05token\"G\n" +
+	"\x19StartPasswordResetRequest\x12\x14\n" +
+	"\x05email\x18\x01 \x01(\tR\x05email\x12\x14\n" +
+	"\x05route\x18\x02 \x01(\tR\x05route\"5\n" +
+	"\x1aStartPasswordResetResponse\x12\x17\n" +
+	"\aflow_id\x18\x01 \x01(\tR\x06flowId\"M\n" +
+	"\x19SignInWithPasswordRequest\x12\x14\n" +
+	"\x05email\x18\x01 \x01(\tR\x05email\x12\x1a\n" +
+	"\bpassword\x18\x02 \x01(\tR\bpassword\"\x90\x01\n" +
+	"\x1aSignInWithPasswordResponse\x12-\n" +
+	"\asubject\x18\x01 \x01(\v2\x13.yodauth.v1.SubjectR\asubject\x12-\n" +
+	"\asession\x18\x02 \x01(\v2\x13.yodauth.v1.SessionR\asession\x12\x14\n" +
+	"\x05token\x18\x03 \x01(\tR\x05token\"0\n" +
+	"\x12SetPasswordRequest\x12\x1a\n" +
+	"\bpassword\x18\x01 \x01(\tR\bpassword\"\x15\n" +
+	"\x13SetPasswordResponse\"\x9b\x05\n" +
 	"\aFailure\x122\n" +
 	"\x06reason\x18\x01 \x01(\x0e2\x1a.yodauth.v1.Failure.ReasonR\x06reason\x12:\n" +
 	"\vretry_after\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\n" +
-	"retryAfter\"\xa5\x03\n" +
+	"retryAfter\"\x9f\x04\n" +
 	"\x06Reason\x12\x16\n" +
 	"\x12REASON_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16REASON_UNAUTHENTICATED\x10\x01\x12 \n" +
@@ -2397,7 +2717,11 @@ const file_yodauth_v1_auth_proto_rawDesc = "" +
 	"\x18REASON_ASSISTANT_REFUSED\x10\f\x12\x16\n" +
 	"\x12REASON_UNAVAILABLE\x10\r\x12\x17\n" +
 	"\x13REASON_REQUEST_GONE\x10\x0e\x12\x1f\n" +
-	"\x1bREASON_EMAIL_PROOF_REQUIRED\x10\x0f*o\n" +
+	"\x1bREASON_EMAIL_PROOF_REQUIRED\x10\x0f\x12\x1e\n" +
+	"\x1aREASON_INVALID_CREDENTIALS\x10\x10\x12\x1d\n" +
+	"\x19REASON_PASSWORD_TOO_SHORT\x10\x11\x12\x1c\n" +
+	"\x18REASON_PASSWORD_TOO_LONG\x10\x12\x12\x1b\n" +
+	"\x17REASON_PASSWORD_BLOCKED\x10\x13*o\n" +
 	"\x0fIDTokenProvider\x12!\n" +
 	"\x1dID_TOKEN_PROVIDER_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18ID_TOKEN_PROVIDER_GOOGLE\x10\x01\x12\x1b\n" +
@@ -2406,7 +2730,7 @@ const file_yodauth_v1_auth_proto_rawDesc = "" +
 	"\x18LINK_PURPOSE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14LINK_PURPOSE_SIGN_IN\x10\x01\x12\x1d\n" +
 	"\x19LINK_PURPOSE_CHANGE_EMAIL\x10\x02\x12\x1f\n" +
-	"\x1bLINK_PURPOSE_RESET_PASSWORD\x10\x032\xff\v\n" +
+	"\x1bLINK_PURPOSE_RESET_PASSWORD\x10\x032\x99\x0e\n" +
 	"\vAuthService\x12W\n" +
 	"\x0eStartEmailLink\x12!.yodauth.v1.StartEmailLinkRequest\x1a\".yodauth.v1.StartEmailLinkResponse\x12`\n" +
 	"\x11DescribeEmailLink\x12$.yodauth.v1.DescribeEmailLinkRequest\x1a%.yodauth.v1.DescribeEmailLinkResponse\x12Z\n" +
@@ -2426,7 +2750,10 @@ const file_yodauth_v1_auth_proto_rawDesc = "" +
 	"ListGrants\x12\x1d.yodauth.v1.ListGrantsRequest\x1a\x1e.yodauth.v1.ListGrantsResponse\x12N\n" +
 	"\vRevokeGrant\x12\x1e.yodauth.v1.RevokeGrantRequest\x1a\x1f.yodauth.v1.RevokeGrantResponse\x12Z\n" +
 	"\x0fGetIDTokenNonce\x12\".yodauth.v1.GetIDTokenNonceRequest\x1a#.yodauth.v1.GetIDTokenNonceResponse\x12`\n" +
-	"\x11SignInWithIDToken\x12$.yodauth.v1.SignInWithIDTokenRequest\x1a%.yodauth.v1.SignInWithIDTokenResponseB8Z6github.com/YodSoft/yod-auth/proto/yodauth/v1;yodauthv1b\x06proto3"
+	"\x11SignInWithIDToken\x12$.yodauth.v1.SignInWithIDTokenRequest\x1a%.yodauth.v1.SignInWithIDTokenResponse\x12c\n" +
+	"\x12StartPasswordReset\x12%.yodauth.v1.StartPasswordResetRequest\x1a&.yodauth.v1.StartPasswordResetResponse\x12c\n" +
+	"\x12SignInWithPassword\x12%.yodauth.v1.SignInWithPasswordRequest\x1a&.yodauth.v1.SignInWithPasswordResponse\x12N\n" +
+	"\vSetPassword\x12\x1e.yodauth.v1.SetPasswordRequest\x1a\x1f.yodauth.v1.SetPasswordResponseB8Z6github.com/YodSoft/yod-auth/proto/yodauth/v1;yodauthv1b\x06proto3"
 
 var (
 	file_yodauth_v1_auth_proto_rawDescOnce sync.Once
@@ -2441,7 +2768,7 @@ func file_yodauth_v1_auth_proto_rawDescGZIP() []byte {
 }
 
 var file_yodauth_v1_auth_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_yodauth_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
+var file_yodauth_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 45)
 var file_yodauth_v1_auth_proto_goTypes = []any{
 	(IDTokenProvider)(0),                // 0: yodauth.v1.IDTokenProvider
 	(LinkPurpose)(0),                    // 1: yodauth.v1.LinkPurpose
@@ -2484,15 +2811,21 @@ var file_yodauth_v1_auth_proto_goTypes = []any{
 	(*GetIDTokenNonceResponse)(nil),     // 38: yodauth.v1.GetIDTokenNonceResponse
 	(*SignInWithIDTokenRequest)(nil),    // 39: yodauth.v1.SignInWithIDTokenRequest
 	(*SignInWithIDTokenResponse)(nil),   // 40: yodauth.v1.SignInWithIDTokenResponse
-	(*Failure)(nil),                     // 41: yodauth.v1.Failure
-	(*timestamppb.Timestamp)(nil),       // 42: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),         // 43: google.protobuf.Duration
+	(*StartPasswordResetRequest)(nil),   // 41: yodauth.v1.StartPasswordResetRequest
+	(*StartPasswordResetResponse)(nil),  // 42: yodauth.v1.StartPasswordResetResponse
+	(*SignInWithPasswordRequest)(nil),   // 43: yodauth.v1.SignInWithPasswordRequest
+	(*SignInWithPasswordResponse)(nil),  // 44: yodauth.v1.SignInWithPasswordResponse
+	(*SetPasswordRequest)(nil),          // 45: yodauth.v1.SetPasswordRequest
+	(*SetPasswordResponse)(nil),         // 46: yodauth.v1.SetPasswordResponse
+	(*Failure)(nil),                     // 47: yodauth.v1.Failure
+	(*timestamppb.Timestamp)(nil),       // 48: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),         // 49: google.protobuf.Duration
 }
 var file_yodauth_v1_auth_proto_depIdxs = []int32{
-	42, // 0: yodauth.v1.Session.created_at:type_name -> google.protobuf.Timestamp
-	42, // 1: yodauth.v1.Session.authenticated_at:type_name -> google.protobuf.Timestamp
-	42, // 2: yodauth.v1.Session.last_seen_at:type_name -> google.protobuf.Timestamp
-	42, // 3: yodauth.v1.Session.expires_at:type_name -> google.protobuf.Timestamp
+	48, // 0: yodauth.v1.Session.created_at:type_name -> google.protobuf.Timestamp
+	48, // 1: yodauth.v1.Session.authenticated_at:type_name -> google.protobuf.Timestamp
+	48, // 2: yodauth.v1.Session.last_seen_at:type_name -> google.protobuf.Timestamp
+	48, // 3: yodauth.v1.Session.expires_at:type_name -> google.protobuf.Timestamp
 	1,  // 4: yodauth.v1.Redemption.purpose:type_name -> yodauth.v1.LinkPurpose
 	3,  // 5: yodauth.v1.Redemption.subject:type_name -> yodauth.v1.Subject
 	4,  // 6: yodauth.v1.Redemption.session:type_name -> yodauth.v1.Session
@@ -2504,54 +2837,62 @@ var file_yodauth_v1_auth_proto_depIdxs = []int32{
 	3,  // 12: yodauth.v1.GetSessionResponse.subject:type_name -> yodauth.v1.Subject
 	4,  // 13: yodauth.v1.GetSessionResponse.session:type_name -> yodauth.v1.Session
 	4,  // 14: yodauth.v1.ListSessionsResponse.sessions:type_name -> yodauth.v1.Session
-	42, // 15: yodauth.v1.Grant.created_at:type_name -> google.protobuf.Timestamp
-	42, // 16: yodauth.v1.Grant.last_used_at:type_name -> google.protobuf.Timestamp
+	48, // 15: yodauth.v1.Grant.created_at:type_name -> google.protobuf.Timestamp
+	48, // 16: yodauth.v1.Grant.last_used_at:type_name -> google.protobuf.Timestamp
 	32, // 17: yodauth.v1.ListGrantsResponse.grants:type_name -> yodauth.v1.Grant
-	42, // 18: yodauth.v1.GetIDTokenNonceResponse.expires_at:type_name -> google.protobuf.Timestamp
+	48, // 18: yodauth.v1.GetIDTokenNonceResponse.expires_at:type_name -> google.protobuf.Timestamp
 	0,  // 19: yodauth.v1.SignInWithIDTokenRequest.provider:type_name -> yodauth.v1.IDTokenProvider
 	3,  // 20: yodauth.v1.SignInWithIDTokenResponse.subject:type_name -> yodauth.v1.Subject
 	4,  // 21: yodauth.v1.SignInWithIDTokenResponse.session:type_name -> yodauth.v1.Session
-	2,  // 22: yodauth.v1.Failure.reason:type_name -> yodauth.v1.Failure.Reason
-	43, // 23: yodauth.v1.Failure.retry_after:type_name -> google.protobuf.Duration
-	6,  // 24: yodauth.v1.AuthService.StartEmailLink:input_type -> yodauth.v1.StartEmailLinkRequest
-	8,  // 25: yodauth.v1.AuthService.DescribeEmailLink:input_type -> yodauth.v1.DescribeEmailLinkRequest
-	10, // 26: yodauth.v1.AuthService.RedeemEmailLink:input_type -> yodauth.v1.RedeemEmailLinkRequest
-	12, // 27: yodauth.v1.AuthService.RedeemShortCode:input_type -> yodauth.v1.RedeemShortCodeRequest
-	14, // 28: yodauth.v1.AuthService.StartEmailChange:input_type -> yodauth.v1.StartEmailChangeRequest
-	16, // 29: yodauth.v1.AuthService.ExchangeLegacyToken:input_type -> yodauth.v1.ExchangeLegacyTokenRequest
-	18, // 30: yodauth.v1.AuthService.GetSession:input_type -> yodauth.v1.GetSessionRequest
-	20, // 31: yodauth.v1.AuthService.ListSessions:input_type -> yodauth.v1.ListSessionsRequest
-	22, // 32: yodauth.v1.AuthService.RevokeSession:input_type -> yodauth.v1.RevokeSessionRequest
-	24, // 33: yodauth.v1.AuthService.SignOut:input_type -> yodauth.v1.SignOutRequest
-	26, // 34: yodauth.v1.AuthService.SignOutEverywhere:input_type -> yodauth.v1.SignOutEverywhereRequest
-	28, // 35: yodauth.v1.AuthService.GetOAuthRequest:input_type -> yodauth.v1.GetOAuthRequestRequest
-	30, // 36: yodauth.v1.AuthService.DecideOAuthRequest:input_type -> yodauth.v1.DecideOAuthRequestRequest
-	33, // 37: yodauth.v1.AuthService.ListGrants:input_type -> yodauth.v1.ListGrantsRequest
-	35, // 38: yodauth.v1.AuthService.RevokeGrant:input_type -> yodauth.v1.RevokeGrantRequest
-	37, // 39: yodauth.v1.AuthService.GetIDTokenNonce:input_type -> yodauth.v1.GetIDTokenNonceRequest
-	39, // 40: yodauth.v1.AuthService.SignInWithIDToken:input_type -> yodauth.v1.SignInWithIDTokenRequest
-	7,  // 41: yodauth.v1.AuthService.StartEmailLink:output_type -> yodauth.v1.StartEmailLinkResponse
-	9,  // 42: yodauth.v1.AuthService.DescribeEmailLink:output_type -> yodauth.v1.DescribeEmailLinkResponse
-	11, // 43: yodauth.v1.AuthService.RedeemEmailLink:output_type -> yodauth.v1.RedeemEmailLinkResponse
-	13, // 44: yodauth.v1.AuthService.RedeemShortCode:output_type -> yodauth.v1.RedeemShortCodeResponse
-	15, // 45: yodauth.v1.AuthService.StartEmailChange:output_type -> yodauth.v1.StartEmailChangeResponse
-	17, // 46: yodauth.v1.AuthService.ExchangeLegacyToken:output_type -> yodauth.v1.ExchangeLegacyTokenResponse
-	19, // 47: yodauth.v1.AuthService.GetSession:output_type -> yodauth.v1.GetSessionResponse
-	21, // 48: yodauth.v1.AuthService.ListSessions:output_type -> yodauth.v1.ListSessionsResponse
-	23, // 49: yodauth.v1.AuthService.RevokeSession:output_type -> yodauth.v1.RevokeSessionResponse
-	25, // 50: yodauth.v1.AuthService.SignOut:output_type -> yodauth.v1.SignOutResponse
-	27, // 51: yodauth.v1.AuthService.SignOutEverywhere:output_type -> yodauth.v1.SignOutEverywhereResponse
-	29, // 52: yodauth.v1.AuthService.GetOAuthRequest:output_type -> yodauth.v1.GetOAuthRequestResponse
-	31, // 53: yodauth.v1.AuthService.DecideOAuthRequest:output_type -> yodauth.v1.DecideOAuthRequestResponse
-	34, // 54: yodauth.v1.AuthService.ListGrants:output_type -> yodauth.v1.ListGrantsResponse
-	36, // 55: yodauth.v1.AuthService.RevokeGrant:output_type -> yodauth.v1.RevokeGrantResponse
-	38, // 56: yodauth.v1.AuthService.GetIDTokenNonce:output_type -> yodauth.v1.GetIDTokenNonceResponse
-	40, // 57: yodauth.v1.AuthService.SignInWithIDToken:output_type -> yodauth.v1.SignInWithIDTokenResponse
-	41, // [41:58] is the sub-list for method output_type
-	24, // [24:41] is the sub-list for method input_type
-	24, // [24:24] is the sub-list for extension type_name
-	24, // [24:24] is the sub-list for extension extendee
-	0,  // [0:24] is the sub-list for field type_name
+	3,  // 22: yodauth.v1.SignInWithPasswordResponse.subject:type_name -> yodauth.v1.Subject
+	4,  // 23: yodauth.v1.SignInWithPasswordResponse.session:type_name -> yodauth.v1.Session
+	2,  // 24: yodauth.v1.Failure.reason:type_name -> yodauth.v1.Failure.Reason
+	49, // 25: yodauth.v1.Failure.retry_after:type_name -> google.protobuf.Duration
+	6,  // 26: yodauth.v1.AuthService.StartEmailLink:input_type -> yodauth.v1.StartEmailLinkRequest
+	8,  // 27: yodauth.v1.AuthService.DescribeEmailLink:input_type -> yodauth.v1.DescribeEmailLinkRequest
+	10, // 28: yodauth.v1.AuthService.RedeemEmailLink:input_type -> yodauth.v1.RedeemEmailLinkRequest
+	12, // 29: yodauth.v1.AuthService.RedeemShortCode:input_type -> yodauth.v1.RedeemShortCodeRequest
+	14, // 30: yodauth.v1.AuthService.StartEmailChange:input_type -> yodauth.v1.StartEmailChangeRequest
+	16, // 31: yodauth.v1.AuthService.ExchangeLegacyToken:input_type -> yodauth.v1.ExchangeLegacyTokenRequest
+	18, // 32: yodauth.v1.AuthService.GetSession:input_type -> yodauth.v1.GetSessionRequest
+	20, // 33: yodauth.v1.AuthService.ListSessions:input_type -> yodauth.v1.ListSessionsRequest
+	22, // 34: yodauth.v1.AuthService.RevokeSession:input_type -> yodauth.v1.RevokeSessionRequest
+	24, // 35: yodauth.v1.AuthService.SignOut:input_type -> yodauth.v1.SignOutRequest
+	26, // 36: yodauth.v1.AuthService.SignOutEverywhere:input_type -> yodauth.v1.SignOutEverywhereRequest
+	28, // 37: yodauth.v1.AuthService.GetOAuthRequest:input_type -> yodauth.v1.GetOAuthRequestRequest
+	30, // 38: yodauth.v1.AuthService.DecideOAuthRequest:input_type -> yodauth.v1.DecideOAuthRequestRequest
+	33, // 39: yodauth.v1.AuthService.ListGrants:input_type -> yodauth.v1.ListGrantsRequest
+	35, // 40: yodauth.v1.AuthService.RevokeGrant:input_type -> yodauth.v1.RevokeGrantRequest
+	37, // 41: yodauth.v1.AuthService.GetIDTokenNonce:input_type -> yodauth.v1.GetIDTokenNonceRequest
+	39, // 42: yodauth.v1.AuthService.SignInWithIDToken:input_type -> yodauth.v1.SignInWithIDTokenRequest
+	41, // 43: yodauth.v1.AuthService.StartPasswordReset:input_type -> yodauth.v1.StartPasswordResetRequest
+	43, // 44: yodauth.v1.AuthService.SignInWithPassword:input_type -> yodauth.v1.SignInWithPasswordRequest
+	45, // 45: yodauth.v1.AuthService.SetPassword:input_type -> yodauth.v1.SetPasswordRequest
+	7,  // 46: yodauth.v1.AuthService.StartEmailLink:output_type -> yodauth.v1.StartEmailLinkResponse
+	9,  // 47: yodauth.v1.AuthService.DescribeEmailLink:output_type -> yodauth.v1.DescribeEmailLinkResponse
+	11, // 48: yodauth.v1.AuthService.RedeemEmailLink:output_type -> yodauth.v1.RedeemEmailLinkResponse
+	13, // 49: yodauth.v1.AuthService.RedeemShortCode:output_type -> yodauth.v1.RedeemShortCodeResponse
+	15, // 50: yodauth.v1.AuthService.StartEmailChange:output_type -> yodauth.v1.StartEmailChangeResponse
+	17, // 51: yodauth.v1.AuthService.ExchangeLegacyToken:output_type -> yodauth.v1.ExchangeLegacyTokenResponse
+	19, // 52: yodauth.v1.AuthService.GetSession:output_type -> yodauth.v1.GetSessionResponse
+	21, // 53: yodauth.v1.AuthService.ListSessions:output_type -> yodauth.v1.ListSessionsResponse
+	23, // 54: yodauth.v1.AuthService.RevokeSession:output_type -> yodauth.v1.RevokeSessionResponse
+	25, // 55: yodauth.v1.AuthService.SignOut:output_type -> yodauth.v1.SignOutResponse
+	27, // 56: yodauth.v1.AuthService.SignOutEverywhere:output_type -> yodauth.v1.SignOutEverywhereResponse
+	29, // 57: yodauth.v1.AuthService.GetOAuthRequest:output_type -> yodauth.v1.GetOAuthRequestResponse
+	31, // 58: yodauth.v1.AuthService.DecideOAuthRequest:output_type -> yodauth.v1.DecideOAuthRequestResponse
+	34, // 59: yodauth.v1.AuthService.ListGrants:output_type -> yodauth.v1.ListGrantsResponse
+	36, // 60: yodauth.v1.AuthService.RevokeGrant:output_type -> yodauth.v1.RevokeGrantResponse
+	38, // 61: yodauth.v1.AuthService.GetIDTokenNonce:output_type -> yodauth.v1.GetIDTokenNonceResponse
+	40, // 62: yodauth.v1.AuthService.SignInWithIDToken:output_type -> yodauth.v1.SignInWithIDTokenResponse
+	42, // 63: yodauth.v1.AuthService.StartPasswordReset:output_type -> yodauth.v1.StartPasswordResetResponse
+	44, // 64: yodauth.v1.AuthService.SignInWithPassword:output_type -> yodauth.v1.SignInWithPasswordResponse
+	46, // 65: yodauth.v1.AuthService.SetPassword:output_type -> yodauth.v1.SetPasswordResponse
+	46, // [46:66] is the sub-list for method output_type
+	26, // [26:46] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_yodauth_v1_auth_proto_init() }
@@ -2565,7 +2906,7 @@ func file_yodauth_v1_auth_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_yodauth_v1_auth_proto_rawDesc), len(file_yodauth_v1_auth_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   39,
+			NumMessages:   45,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

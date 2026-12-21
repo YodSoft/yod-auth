@@ -558,3 +558,69 @@ func TestNewValidates(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPasswordReset(t *testing.T) {
+	e := setup(t)
+	e.store.Identities.Create(ctx, yodauth.NewSubject{ID: "u1", Email: "ana@example.com", EmailVerifiedAt: e.clock.Now()})
+	e.store.Passwords.Set(ctx, "u1", "$old")
+	sm, _ := session.New(e.store.Sessions, session.Config{Prefix: "exs", Now: e.clock.Now})
+	before, _ := sm.Issue(ctx, session.IssueRequest{Subject: "u1", Method: yodauth.MethodPassword, Transport: store.TransportBearer})
+
+	if _, err := e.flow.StartReset(ctx, emaillink.StartRequest{Email: "Ana@example.com", IP: ip}); err != nil {
+		t.Fatal(err)
+	}
+	m := e.out.last(t)
+	if m.Purpose != yodauth.PurposeResetPassword {
+		t.Fatalf("mail %+v", m)
+	}
+	res, err := e.redeem(code(t, m))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Purpose != yodauth.PurposeResetPassword || res.Subject.ID != "u1" || res.Session == nil {
+		t.Fatalf("result %+v", res)
+	}
+	if phc, _ := e.store.Passwords.Get(ctx, "u1"); phc != "" {
+		t.Error("the old password survived the reset")
+	}
+	if _, err := sm.Resolve(ctx, before.Token); err == nil {
+		t.Error("a session from before the reset survived")
+	}
+	if _, err := sm.Resolve(ctx, res.Session.Token); err != nil {
+		t.Errorf("the reset's own session: %v", err)
+	}
+	if !e.events.has(yodauth.EventPasswordReset) {
+		t.Error("reset not in events")
+	}
+}
+
+// A reset never creates a subject, and unknown or disabled addresses get the same answer as known
+// ones, with no mail.
+func TestPasswordResetUnknownAddress(t *testing.T) {
+	e := setup(t)
+	e.store.Identities.Create(ctx, yodauth.NewSubject{ID: "u1", Email: "off@example.com", EmailVerifiedAt: e.clock.Now()})
+	e.store.Identities.Disable(ctx, "u1", e.clock.Now())
+	for _, email := range []string{"nobody@example.com", "off@example.com"} {
+		id, err := e.flow.StartReset(ctx, emaillink.StartRequest{Email: email, IP: ip})
+		if err != nil || id == "" {
+			t.Fatalf("%s: %q, %v", email, id, err)
+		}
+	}
+	if len(e.out.links()) != 0 {
+		t.Fatal("a reset link went to an unknown or disabled address")
+	}
+}
+
+// A reset link sent before the address moved to another subject does nothing for either.
+func TestPasswordResetAfterEmailChange(t *testing.T) {
+	e := setup(t)
+	e.store.Identities.Create(ctx, yodauth.NewSubject{ID: "u1", Email: "ana@example.com", EmailVerifiedAt: e.clock.Now()})
+	if _, err := e.flow.StartReset(ctx, emaillink.StartRequest{Email: "ana@example.com", IP: ip}); err != nil {
+		t.Fatal(err)
+	}
+	m := e.out.last(t)
+	e.store.Identities.SetEmail(ctx, "u1", "ana2@example.com", e.clock.Now())
+	if _, err := e.redeem(code(t, m)); !errors.Is(err, yodauth.ErrLinkGone) {
+		t.Fatalf("stale reset link: %v", err)
+	}
+}

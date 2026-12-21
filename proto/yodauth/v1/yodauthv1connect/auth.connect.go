@@ -80,6 +80,14 @@ const (
 	// AuthServiceSignInWithIDTokenProcedure is the fully-qualified name of the AuthService's
 	// SignInWithIDToken RPC.
 	AuthServiceSignInWithIDTokenProcedure = "/yodauth.v1.AuthService/SignInWithIDToken"
+	// AuthServiceStartPasswordResetProcedure is the fully-qualified name of the AuthService's
+	// StartPasswordReset RPC.
+	AuthServiceStartPasswordResetProcedure = "/yodauth.v1.AuthService/StartPasswordReset"
+	// AuthServiceSignInWithPasswordProcedure is the fully-qualified name of the AuthService's
+	// SignInWithPassword RPC.
+	AuthServiceSignInWithPasswordProcedure = "/yodauth.v1.AuthService/SignInWithPassword"
+	// AuthServiceSetPasswordProcedure is the fully-qualified name of the AuthService's SetPassword RPC.
+	AuthServiceSetPasswordProcedure = "/yodauth.v1.AuthService/SetPassword"
 )
 
 // AuthServiceClient is a client for the yodauth.v1.AuthService service.
@@ -126,6 +134,17 @@ type AuthServiceClient interface {
 	// SignInWithIDToken signs in with an ID token from Google or Apple. Called by a signed-in
 	// caller with a recent sign-in, it links the provider to the caller instead.
 	SignInWithIDToken(context.Context, *connect.Request[v1.SignInWithIDTokenRequest]) (*connect.Response[v1.SignInWithIDTokenResponse], error)
+	// StartPasswordReset e-mails a reset link and short code. It answers the same whether or not
+	// the address is known. Redeeming the link removes the password, ends every session and
+	// assistant, and signs the person in (purpose LINK_PURPOSE_RESET_PASSWORD), for the app to ask
+	// for a new password with SetPassword.
+	StartPasswordReset(context.Context, *connect.Request[v1.StartPasswordResetRequest]) (*connect.Response[v1.StartPasswordResetResponse], error)
+	// SignInWithPassword signs in with an e-mail and password. A wrong password, an unknown
+	// address and an address without a password all fail with REASON_INVALID_CREDENTIALS.
+	SignInWithPassword(context.Context, *connect.Request[v1.SignInWithPasswordRequest]) (*connect.Response[v1.SignInWithPasswordResponse], error)
+	// SetPassword sets the caller's password and ends the caller's other sessions. It needs a recent
+	// sign-in.
+	SetPassword(context.Context, *connect.Request[v1.SetPasswordRequest]) (*connect.Response[v1.SetPasswordResponse], error)
 }
 
 // NewAuthServiceClient constructs a client for the yodauth.v1.AuthService service. By default, it
@@ -241,6 +260,24 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(authServiceMethods.ByName("SignInWithIDToken")),
 			connect.WithClientOptions(opts...),
 		),
+		startPasswordReset: connect.NewClient[v1.StartPasswordResetRequest, v1.StartPasswordResetResponse](
+			httpClient,
+			baseURL+AuthServiceStartPasswordResetProcedure,
+			connect.WithSchema(authServiceMethods.ByName("StartPasswordReset")),
+			connect.WithClientOptions(opts...),
+		),
+		signInWithPassword: connect.NewClient[v1.SignInWithPasswordRequest, v1.SignInWithPasswordResponse](
+			httpClient,
+			baseURL+AuthServiceSignInWithPasswordProcedure,
+			connect.WithSchema(authServiceMethods.ByName("SignInWithPassword")),
+			connect.WithClientOptions(opts...),
+		),
+		setPassword: connect.NewClient[v1.SetPasswordRequest, v1.SetPasswordResponse](
+			httpClient,
+			baseURL+AuthServiceSetPasswordProcedure,
+			connect.WithSchema(authServiceMethods.ByName("SetPassword")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -263,6 +300,9 @@ type authServiceClient struct {
 	revokeGrant         *connect.Client[v1.RevokeGrantRequest, v1.RevokeGrantResponse]
 	getIDTokenNonce     *connect.Client[v1.GetIDTokenNonceRequest, v1.GetIDTokenNonceResponse]
 	signInWithIDToken   *connect.Client[v1.SignInWithIDTokenRequest, v1.SignInWithIDTokenResponse]
+	startPasswordReset  *connect.Client[v1.StartPasswordResetRequest, v1.StartPasswordResetResponse]
+	signInWithPassword  *connect.Client[v1.SignInWithPasswordRequest, v1.SignInWithPasswordResponse]
+	setPassword         *connect.Client[v1.SetPasswordRequest, v1.SetPasswordResponse]
 }
 
 // StartEmailLink calls yodauth.v1.AuthService.StartEmailLink.
@@ -350,6 +390,21 @@ func (c *authServiceClient) SignInWithIDToken(ctx context.Context, req *connect.
 	return c.signInWithIDToken.CallUnary(ctx, req)
 }
 
+// StartPasswordReset calls yodauth.v1.AuthService.StartPasswordReset.
+func (c *authServiceClient) StartPasswordReset(ctx context.Context, req *connect.Request[v1.StartPasswordResetRequest]) (*connect.Response[v1.StartPasswordResetResponse], error) {
+	return c.startPasswordReset.CallUnary(ctx, req)
+}
+
+// SignInWithPassword calls yodauth.v1.AuthService.SignInWithPassword.
+func (c *authServiceClient) SignInWithPassword(ctx context.Context, req *connect.Request[v1.SignInWithPasswordRequest]) (*connect.Response[v1.SignInWithPasswordResponse], error) {
+	return c.signInWithPassword.CallUnary(ctx, req)
+}
+
+// SetPassword calls yodauth.v1.AuthService.SetPassword.
+func (c *authServiceClient) SetPassword(ctx context.Context, req *connect.Request[v1.SetPasswordRequest]) (*connect.Response[v1.SetPasswordResponse], error) {
+	return c.setPassword.CallUnary(ctx, req)
+}
+
 // AuthServiceHandler is an implementation of the yodauth.v1.AuthService service.
 type AuthServiceHandler interface {
 	// StartEmailLink e-mails a sign-in link and a short code. It answers the same whether or not
@@ -394,6 +449,17 @@ type AuthServiceHandler interface {
 	// SignInWithIDToken signs in with an ID token from Google or Apple. Called by a signed-in
 	// caller with a recent sign-in, it links the provider to the caller instead.
 	SignInWithIDToken(context.Context, *connect.Request[v1.SignInWithIDTokenRequest]) (*connect.Response[v1.SignInWithIDTokenResponse], error)
+	// StartPasswordReset e-mails a reset link and short code. It answers the same whether or not
+	// the address is known. Redeeming the link removes the password, ends every session and
+	// assistant, and signs the person in (purpose LINK_PURPOSE_RESET_PASSWORD), for the app to ask
+	// for a new password with SetPassword.
+	StartPasswordReset(context.Context, *connect.Request[v1.StartPasswordResetRequest]) (*connect.Response[v1.StartPasswordResetResponse], error)
+	// SignInWithPassword signs in with an e-mail and password. A wrong password, an unknown
+	// address and an address without a password all fail with REASON_INVALID_CREDENTIALS.
+	SignInWithPassword(context.Context, *connect.Request[v1.SignInWithPasswordRequest]) (*connect.Response[v1.SignInWithPasswordResponse], error)
+	// SetPassword sets the caller's password and ends the caller's other sessions. It needs a recent
+	// sign-in.
+	SetPassword(context.Context, *connect.Request[v1.SetPasswordRequest]) (*connect.Response[v1.SetPasswordResponse], error)
 }
 
 // NewAuthServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -505,6 +571,24 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(authServiceMethods.ByName("SignInWithIDToken")),
 		connect.WithHandlerOptions(opts...),
 	)
+	authServiceStartPasswordResetHandler := connect.NewUnaryHandler(
+		AuthServiceStartPasswordResetProcedure,
+		svc.StartPasswordReset,
+		connect.WithSchema(authServiceMethods.ByName("StartPasswordReset")),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceSignInWithPasswordHandler := connect.NewUnaryHandler(
+		AuthServiceSignInWithPasswordProcedure,
+		svc.SignInWithPassword,
+		connect.WithSchema(authServiceMethods.ByName("SignInWithPassword")),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceSetPasswordHandler := connect.NewUnaryHandler(
+		AuthServiceSetPasswordProcedure,
+		svc.SetPassword,
+		connect.WithSchema(authServiceMethods.ByName("SetPassword")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/yodauth.v1.AuthService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AuthServiceStartEmailLinkProcedure:
@@ -541,6 +625,12 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 			authServiceGetIDTokenNonceHandler.ServeHTTP(w, r)
 		case AuthServiceSignInWithIDTokenProcedure:
 			authServiceSignInWithIDTokenHandler.ServeHTTP(w, r)
+		case AuthServiceStartPasswordResetProcedure:
+			authServiceStartPasswordResetHandler.ServeHTTP(w, r)
+		case AuthServiceSignInWithPasswordProcedure:
+			authServiceSignInWithPasswordHandler.ServeHTTP(w, r)
+		case AuthServiceSetPasswordProcedure:
+			authServiceSetPasswordHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -616,4 +706,16 @@ func (UnimplementedAuthServiceHandler) GetIDTokenNonce(context.Context, *connect
 
 func (UnimplementedAuthServiceHandler) SignInWithIDToken(context.Context, *connect.Request[v1.SignInWithIDTokenRequest]) (*connect.Response[v1.SignInWithIDTokenResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("yodauth.v1.AuthService.SignInWithIDToken is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) StartPasswordReset(context.Context, *connect.Request[v1.StartPasswordResetRequest]) (*connect.Response[v1.StartPasswordResetResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("yodauth.v1.AuthService.StartPasswordReset is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) SignInWithPassword(context.Context, *connect.Request[v1.SignInWithPasswordRequest]) (*connect.Response[v1.SignInWithPasswordResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("yodauth.v1.AuthService.SignInWithPassword is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) SetPassword(context.Context, *connect.Request[v1.SetPasswordRequest]) (*connect.Response[v1.SetPasswordResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("yodauth.v1.AuthService.SetPassword is not implemented"))
 }

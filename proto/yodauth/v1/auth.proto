@@ -73,6 +73,20 @@ service AuthService {
   // SignInWithIDToken signs in with an ID token from Google or Apple. Called by a signed-in
   // caller with a recent sign-in, it links the provider to the caller instead.
   rpc SignInWithIDToken(SignInWithIDTokenRequest) returns (SignInWithIDTokenResponse);
+
+  // StartPasswordReset e-mails a reset link and short code. It answers the same whether or not
+  // the address is known. Redeeming the link removes the password, ends every session and
+  // assistant, and signs the person in (purpose LINK_PURPOSE_RESET_PASSWORD), for the app to ask
+  // for a new password with SetPassword.
+  rpc StartPasswordReset(StartPasswordResetRequest) returns (StartPasswordResetResponse);
+
+  // SignInWithPassword signs in with an e-mail and password. A wrong password, an unknown
+  // address and an address without a password all fail with REASON_INVALID_CREDENTIALS.
+  rpc SignInWithPassword(SignInWithPasswordRequest) returns (SignInWithPasswordResponse);
+
+  // SetPassword sets the caller's password and ends the caller's other sessions. It needs a recent
+  // sign-in.
+  rpc SetPassword(SetPasswordRequest) returns (SetPasswordResponse);
 }
 
 enum IDTokenProvider {
@@ -288,6 +302,34 @@ message SignInWithIDTokenResponse {
   string token = 5;
 }
 
+message StartPasswordResetRequest {
+  string email = 1;
+  string route = 2;
+}
+
+message StartPasswordResetResponse {
+  // As in StartEmailLinkResponse: RedeemShortCode needs it.
+  string flow_id = 1;
+}
+
+message SignInWithPasswordRequest {
+  string email = 1;
+  string password = 2;
+}
+
+message SignInWithPasswordResponse {
+  Subject subject = 1;
+  Session session = 2;
+  // As in Redemption: empty for browsers, which get a cookie.
+  string token = 3;
+}
+
+message SetPasswordRequest {
+  string password = 1;
+}
+
+message SetPasswordResponse {}
+
 // Failure is the error detail of every failed call.
 message Failure {
   enum Reason {
@@ -314,6 +356,13 @@ message Failure {
     // The provider does not vouch for the address of an existing account. Sign in by e-mail link,
     // then call SignInWithIDToken again while signed in to link the provider.
     REASON_EMAIL_PROOF_REQUIRED = 15;
+    // The e-mail and password do not match. It does not say which is wrong.
+    REASON_INVALID_CREDENTIALS = 16;
+    // A new password breaks the policy: fewer characters than the minimum, more than 256 bytes,
+    // or on the product's blocklist.
+    REASON_PASSWORD_TOO_SHORT = 17;
+    REASON_PASSWORD_TOO_LONG = 18;
+    REASON_PASSWORD_BLOCKED = 19;
   }
   Reason reason = 1;
   // Set with REASON_RATE_LIMITED.

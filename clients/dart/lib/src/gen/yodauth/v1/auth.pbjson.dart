@@ -736,6 +736,102 @@ final $typed_data.Uint8List signInWithIDTokenResponseDescriptor = $convert.base6
     'AyABKAhSBmxpbmtlZBItCgdzZXNzaW9uGAQgASgLMhMueW9kYXV0aC52MS5TZXNzaW9uUgdzZX'
     'NzaW9uEhQKBXRva2VuGAUgASgJUgV0b2tlbg==');
 
+@$core.Deprecated('Use startPasswordResetRequestDescriptor instead')
+const StartPasswordResetRequest$json = {
+  '1': 'StartPasswordResetRequest',
+  '2': [
+    {'1': 'email', '3': 1, '4': 1, '5': 9, '10': 'email'},
+    {'1': 'route', '3': 2, '4': 1, '5': 9, '10': 'route'},
+  ],
+};
+
+/// Descriptor for `StartPasswordResetRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List startPasswordResetRequestDescriptor =
+    $convert.base64Decode(
+        'ChlTdGFydFBhc3N3b3JkUmVzZXRSZXF1ZXN0EhQKBWVtYWlsGAEgASgJUgVlbWFpbBIUCgVyb3'
+        'V0ZRgCIAEoCVIFcm91dGU=');
+
+@$core.Deprecated('Use startPasswordResetResponseDescriptor instead')
+const StartPasswordResetResponse$json = {
+  '1': 'StartPasswordResetResponse',
+  '2': [
+    {'1': 'flow_id', '3': 1, '4': 1, '5': 9, '10': 'flowId'},
+  ],
+};
+
+/// Descriptor for `StartPasswordResetResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List startPasswordResetResponseDescriptor =
+    $convert.base64Decode(
+        'ChpTdGFydFBhc3N3b3JkUmVzZXRSZXNwb25zZRIXCgdmbG93X2lkGAEgASgJUgZmbG93SWQ=');
+
+@$core.Deprecated('Use signInWithPasswordRequestDescriptor instead')
+const SignInWithPasswordRequest$json = {
+  '1': 'SignInWithPasswordRequest',
+  '2': [
+    {'1': 'email', '3': 1, '4': 1, '5': 9, '10': 'email'},
+    {'1': 'password', '3': 2, '4': 1, '5': 9, '10': 'password'},
+  ],
+};
+
+/// Descriptor for `SignInWithPasswordRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List signInWithPasswordRequestDescriptor =
+    $convert.base64Decode(
+        'ChlTaWduSW5XaXRoUGFzc3dvcmRSZXF1ZXN0EhQKBWVtYWlsGAEgASgJUgVlbWFpbBIaCghwYX'
+        'Nzd29yZBgCIAEoCVIIcGFzc3dvcmQ=');
+
+@$core.Deprecated('Use signInWithPasswordResponseDescriptor instead')
+const SignInWithPasswordResponse$json = {
+  '1': 'SignInWithPasswordResponse',
+  '2': [
+    {
+      '1': 'subject',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.yodauth.v1.Subject',
+      '10': 'subject'
+    },
+    {
+      '1': 'session',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.yodauth.v1.Session',
+      '10': 'session'
+    },
+    {'1': 'token', '3': 3, '4': 1, '5': 9, '10': 'token'},
+  ],
+};
+
+/// Descriptor for `SignInWithPasswordResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List signInWithPasswordResponseDescriptor =
+    $convert.base64Decode(
+        'ChpTaWduSW5XaXRoUGFzc3dvcmRSZXNwb25zZRItCgdzdWJqZWN0GAEgASgLMhMueW9kYXV0aC'
+        '52MS5TdWJqZWN0UgdzdWJqZWN0Ei0KB3Nlc3Npb24YAiABKAsyEy55b2RhdXRoLnYxLlNlc3Np'
+        'b25SB3Nlc3Npb24SFAoFdG9rZW4YAyABKAlSBXRva2Vu');
+
+@$core.Deprecated('Use setPasswordRequestDescriptor instead')
+const SetPasswordRequest$json = {
+  '1': 'SetPasswordRequest',
+  '2': [
+    {'1': 'password', '3': 1, '4': 1, '5': 9, '10': 'password'},
+  ],
+};
+
+/// Descriptor for `SetPasswordRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setPasswordRequestDescriptor =
+    $convert.base64Decode(
+        'ChJTZXRQYXNzd29yZFJlcXVlc3QSGgoIcGFzc3dvcmQYASABKAlSCHBhc3N3b3Jk');
+
+@$core.Deprecated('Use setPasswordResponseDescriptor instead')
+const SetPasswordResponse$json = {
+  '1': 'SetPasswordResponse',
+};
+
+/// Descriptor for `SetPasswordResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setPasswordResponseDescriptor =
+    $convert.base64Decode('ChNTZXRQYXNzd29yZFJlc3BvbnNl');
+
 @$core.Deprecated('Use failureDescriptor instead')
 const Failure$json = {
   '1': 'Failure',
@@ -780,6 +876,10 @@ const Failure_Reason$json = {
     {'1': 'REASON_UNAVAILABLE', '2': 13},
     {'1': 'REASON_REQUEST_GONE', '2': 14},
     {'1': 'REASON_EMAIL_PROOF_REQUIRED', '2': 15},
+    {'1': 'REASON_INVALID_CREDENTIALS', '2': 16},
+    {'1': 'REASON_PASSWORD_TOO_SHORT', '2': 17},
+    {'1': 'REASON_PASSWORD_TOO_LONG', '2': 18},
+    {'1': 'REASON_PASSWORD_BLOCKED', '2': 19},
   ],
 };
 
@@ -787,14 +887,17 @@ const Failure_Reason$json = {
 final $typed_data.Uint8List failureDescriptor = $convert.base64Decode(
     'CgdGYWlsdXJlEjIKBnJlYXNvbhgBIAEoDjIaLnlvZGF1dGgudjEuRmFpbHVyZS5SZWFzb25SBn'
     'JlYXNvbhI6CgtyZXRyeV9hZnRlchgCIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvblIK'
-    'cmV0cnlBZnRlciKlAwoGUmVhc29uEhYKElJFQVNPTl9VTlNQRUNJRklFRBAAEhoKFlJFQVNPTl'
+    'cmV0cnlBZnRlciKfBAoGUmVhc29uEhYKElJFQVNPTl9VTlNQRUNJRklFRBAAEhoKFlJFQVNPTl'
     '9VTkFVVEhFTlRJQ0FURUQQARIgChxSRUFTT05fQU1CSUdVT1VTX0NSRURFTlRJQUxTEAISFAoQ'
     'UkVBU09OX0xJTktfR09ORRADEhcKE1JFQVNPTl9OT1RfQURNSVRURUQQBBITCg9SRUFTT05fRE'
     'lTQUJMRUQQBRIXChNSRUFTT05fUkFURV9MSU1JVEVEEAYSGAoUUkVBU09OX0lOVkFMSURfRU1B'
     'SUwQBxIbChdSRUFTT05fSU5WQUxJRF9BUkdVTUVOVBAIEhEKDVJFQVNPTl9FWElTVFMQCRIUCh'
     'BSRUFTT05fTk9UX0ZPVU5EEAoSGAoUUkVBU09OX1NUQUxFX1NJR05fSU4QCxIcChhSRUFTT05f'
     'QVNTSVNUQU5UX1JFRlVTRUQQDBIWChJSRUFTT05fVU5BVkFJTEFCTEUQDRIXChNSRUFTT05fUk'
-    'VRVUVTVF9HT05FEA4SHwobUkVBU09OX0VNQUlMX1BST09GX1JFUVVJUkVEEA8=');
+    'VRVUVTVF9HT05FEA4SHwobUkVBU09OX0VNQUlMX1BST09GX1JFUVVJUkVEEA8SHgoaUkVBU09O'
+    'X0lOVkFMSURfQ1JFREVOVElBTFMQEBIdChlSRUFTT05fUEFTU1dPUkRfVE9PX1NIT1JUEBESHA'
+    'oYUkVBU09OX1BBU1NXT1JEX1RPT19MT05HEBISGwoXUkVBU09OX1BBU1NXT1JEX0JMT0NLRUQQ'
+    'Ew==');
 
 const $core.Map<$core.String, $core.dynamic> AuthServiceBase$json = {
   '1': 'AuthService',
@@ -884,6 +987,21 @@ const $core.Map<$core.String, $core.dynamic> AuthServiceBase$json = {
       '2': '.yodauth.v1.SignInWithIDTokenRequest',
       '3': '.yodauth.v1.SignInWithIDTokenResponse'
     },
+    {
+      '1': 'StartPasswordReset',
+      '2': '.yodauth.v1.StartPasswordResetRequest',
+      '3': '.yodauth.v1.StartPasswordResetResponse'
+    },
+    {
+      '1': 'SignInWithPassword',
+      '2': '.yodauth.v1.SignInWithPasswordRequest',
+      '3': '.yodauth.v1.SignInWithPasswordResponse'
+    },
+    {
+      '1': 'SetPassword',
+      '2': '.yodauth.v1.SetPasswordRequest',
+      '3': '.yodauth.v1.SetPasswordResponse'
+    },
   ],
 };
 
@@ -929,6 +1047,12 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.yodauth.v1.GetIDTokenNonceResponse': GetIDTokenNonceResponse$json,
   '.yodauth.v1.SignInWithIDTokenRequest': SignInWithIDTokenRequest$json,
   '.yodauth.v1.SignInWithIDTokenResponse': SignInWithIDTokenResponse$json,
+  '.yodauth.v1.StartPasswordResetRequest': StartPasswordResetRequest$json,
+  '.yodauth.v1.StartPasswordResetResponse': StartPasswordResetResponse$json,
+  '.yodauth.v1.SignInWithPasswordRequest': SignInWithPasswordRequest$json,
+  '.yodauth.v1.SignInWithPasswordResponse': SignInWithPasswordResponse$json,
+  '.yodauth.v1.SetPasswordRequest': SetPasswordRequest$json,
+  '.yodauth.v1.SetPasswordResponse': SetPasswordResponse$json,
 };
 
 /// Descriptor for `AuthService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -960,4 +1084,9 @@ final $typed_data.Uint8List authServiceDescriptor = $convert.base64Decode(
     'R3JhbnRSZXNwb25zZRJaCg9HZXRJRFRva2VuTm9uY2USIi55b2RhdXRoLnYxLkdldElEVG9rZW'
     '5Ob25jZVJlcXVlc3QaIy55b2RhdXRoLnYxLkdldElEVG9rZW5Ob25jZVJlc3BvbnNlEmAKEVNp'
     'Z25JbldpdGhJRFRva2VuEiQueW9kYXV0aC52MS5TaWduSW5XaXRoSURUb2tlblJlcXVlc3QaJS'
-    '55b2RhdXRoLnYxLlNpZ25JbldpdGhJRFRva2VuUmVzcG9uc2U=');
+    '55b2RhdXRoLnYxLlNpZ25JbldpdGhJRFRva2VuUmVzcG9uc2USYwoSU3RhcnRQYXNzd29yZFJl'
+    'c2V0EiUueW9kYXV0aC52MS5TdGFydFBhc3N3b3JkUmVzZXRSZXF1ZXN0GiYueW9kYXV0aC52MS'
+    '5TdGFydFBhc3N3b3JkUmVzZXRSZXNwb25zZRJjChJTaWduSW5XaXRoUGFzc3dvcmQSJS55b2Rh'
+    'dXRoLnYxLlNpZ25JbldpdGhQYXNzd29yZFJlcXVlc3QaJi55b2RhdXRoLnYxLlNpZ25JbldpdG'
+    'hQYXNzd29yZFJlc3BvbnNlEk4KC1NldFBhc3N3b3JkEh4ueW9kYXV0aC52MS5TZXRQYXNzd29y'
+    'ZFJlcXVlc3QaHy55b2RhdXRoLnYxLlNldFBhc3N3b3JkUmVzcG9uc2U=');

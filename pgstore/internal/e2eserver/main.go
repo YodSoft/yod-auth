@@ -31,6 +31,7 @@ import (
 	"github.com/YodSoft/yod-auth/emaillink"
 	"github.com/YodSoft/yod-auth/idtoken"
 	"github.com/YodSoft/yod-auth/mcpoauth"
+	"github.com/YodSoft/yod-auth/password"
 	"github.com/YodSoft/yod-auth/pgstore"
 	"github.com/YodSoft/yod-auth/session"
 	"github.com/YodSoft/yod-auth/store"
@@ -147,6 +148,7 @@ func main() {
 			Scopes:       []string{"read", "operate"},
 			AccessPrefix: "exa", RefreshPrefix: "exr",
 		},
+		Password: &password.Config{},
 		IDToken: &idtoken.Config{
 			GoogleClientIDs: []string{googleClient},
 			GoogleKeys:      &oidc.StaticKeySet{PublicKeys: []crypto.PublicKey{&key.PublicKey}},

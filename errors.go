@@ -32,6 +32,13 @@ const (
 	// provider does not vouch for that address today. The person signs in by e-mail link first
 	// and then signs in with the provider again, which links it.
 	ReasonEmailProofRequired Reason = 15
+	// ReasonInvalidCredentials: the e-mail and password do not match. It does not say which.
+	ReasonInvalidCredentials Reason = 16
+	// ReasonPasswordTooShort, ReasonPasswordTooLong and ReasonPasswordBlocked: a new password
+	// breaks the policy. Blocked means the product's blocklist holds it.
+	ReasonPasswordTooShort Reason = 17
+	ReasonPasswordTooLong  Reason = 18
+	ReasonPasswordBlocked  Reason = 19
 )
 
 var reasonNames = map[Reason]string{
@@ -51,6 +58,10 @@ var reasonNames = map[Reason]string{
 	ReasonUnavailable:         "unavailable",
 	ReasonRequestGone:         "request_gone",
 	ReasonEmailProofRequired:  "email_proof_required",
+	ReasonInvalidCredentials:  "invalid_credentials",
+	ReasonPasswordTooShort:    "password_too_short",
+	ReasonPasswordTooLong:     "password_too_long",
+	ReasonPasswordBlocked:     "password_blocked",
 }
 
 func (r Reason) String() string {
@@ -102,6 +113,11 @@ var (
 	ErrRequestGone = &Error{Reason: ReasonRequestGone}
 	// ErrEmailProofRequired: see ReasonEmailProofRequired.
 	ErrEmailProofRequired = &Error{Reason: ReasonEmailProofRequired}
+	// ErrInvalidCredentials: see ReasonInvalidCredentials.
+	ErrInvalidCredentials = &Error{Reason: ReasonInvalidCredentials}
+	ErrPasswordTooShort   = &Error{Reason: ReasonPasswordTooShort}
+	ErrPasswordTooLong    = &Error{Reason: ReasonPasswordTooLong}
+	ErrPasswordBlocked    = &Error{Reason: ReasonPasswordBlocked}
 )
 
 // RateLimited returns an ErrRateLimited carrying when to retry.
