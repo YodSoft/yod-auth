@@ -594,3 +594,7 @@ literally.
   `Sweep` deletes expired rows in batches and is the product's to schedule. Sessions have no
   foreign key to subjects, so deleting a subject deletes its sessions explicitly in the same
   transaction. Until the root module is tagged, `pgstore/go.mod` points at it with a `replace`.
+- **End to end.** `connectauth`'s tests drive the generated Go client over real HTTP on
+  `memstore`. The Dart client's `test/e2e_test.dart` runs against `pgstore/internal/e2eserver`,
+  a fixture that serves `AuthService` on `pgstore` and hands out the mail it would have sent, so
+  the wire contract, both clients and the PostgreSQL store meet in one CI job.

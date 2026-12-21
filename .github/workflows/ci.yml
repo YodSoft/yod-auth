@@ -56,6 +56,42 @@ jobs:
       - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
       - run: go test -race ./...
 
+  e2e:
+    # The Dart client against the real server, on PostgreSQL.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      YODAUTH_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.x"
+          check-latest: true
+      - uses: dart-lang/setup-dart@v1
+      - name: start the server
+        working-directory: pgstore
+        run: |
+          go build -o "$RUNNER_TEMP/e2eserver" ./internal/e2eserver
+          "$RUNNER_TEMP/e2eserver" > "$RUNNER_TEMP/e2e.url" 2> "$RUNNER_TEMP/e2e.log" &
+          for i in $(seq 100); do [ -s "$RUNNER_TEMP/e2e.url" ] && break; sleep 0.1; done
+          echo "YODAUTH_E2E_URL=$(head -1 "$RUNNER_TEMP/e2e.url")" >> "$GITHUB_ENV"
+      - working-directory: clients/dart
+        run: |
+          test -n "$YODAUTH_E2E_URL"
+          dart pub get
+          dart test test/e2e_test.dart
+      - if: failure()
+        run: cat "$RUNNER_TEMP/e2e.log"
+
   dart:
     runs-on: ubuntu-latest
     defaults:

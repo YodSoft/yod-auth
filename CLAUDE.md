@@ -40,7 +40,10 @@ go vet ./... && staticcheck ./... && govulncheck ./... && go test -race ./...
 
 After changing `proto/`, run `buf lint && buf generate && buf generate --template
 buf.gen.dart.yaml` and commit the generated code; CI fails if it is stale. The Dart client is
-checked with `dart format`, `dart analyze --fatal-infos` and `dart test` in `clients/dart`.
+checked with `dart format`, `dart analyze --fatal-infos` and `dart test` in `clients/dart`. For
+the end-to-end suite, run `go run ./internal/e2eserver` in `pgstore` (on PostgreSQL when
+`YODAUTH_TEST_DATABASE_URL` is set) and `YODAUTH_E2E_URL=<printed url> dart test
+test/e2e_test.dart` in `clients/dart`.
 
 Add a line to `CHANGELOG.md` under `Unreleased`. Tags are immutable once pushed (the Go module
 proxy keeps them): a bad release is fixed by a new version plus a `retract` directive, never by
