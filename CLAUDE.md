@@ -25,10 +25,10 @@ anything; it is the contract. A change to the design changes that document in th
 - **Clock and randomness are injected.** No `time.Now()` or `crypto/rand.Reader` read directly
   outside constructors' defaults; no test sleeps.
 - **Never log a secret.** Logs may carry a token prefix and the first 8 hex chars of its hash.
-- **Dependencies:** the standard library, `golang.org/x/crypto`, `golang.org/x/text`,
-  `connectrpc.com/connect`, `google.golang.org/protobuf`, `github.com/coreos/go-oidc/v3`,
-  `golang.org/x/oauth2`, and later `github.com/go-webauthn/webauthn`. Anything else needs a
-  reason in the PR.
+- **Dependencies:** the standard library, `golang.org/x/crypto`, `golang.org/x/net/idna`,
+  `golang.org/x/text/unicode/norm`, `connectrpc.com/connect`, `github.com/coreos/go-oidc/v3`, and
+  later `github.com/go-webauthn/webauthn`; `pgx` only inside the `pgstore` module. Anything else
+  needs a reason in the PR.
 - **Comments explain why, never what.**
 
 ## Before every commit
@@ -36,10 +36,6 @@ anything; it is the contract. A change to the design changes that document in th
 ```
 go vet ./... && staticcheck ./... && govulncheck ./... && go test -race ./...
 ```
-
-After changing `proto/`, run `buf lint && buf generate` and commit the generated code; CI fails
-if it is stale. The Dart client is checked with `dart format`, `dart analyze` and `dart test` in
-`clients/dart`.
 
 Add a line to `CHANGELOG.md` under `Unreleased`. Tags are immutable once pushed (the Go module
 proxy keeps them): a bad release is fixed by a new version plus a `retract` directive, never by
