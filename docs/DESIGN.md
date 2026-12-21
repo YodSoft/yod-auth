@@ -1,7 +1,6 @@
 # yod-auth — design
 
-Status: draft, v0. Nothing here is implemented yet. This document is the contract the first
-implementation is built against; change the document in the same change that changes the design.
+Status: v0. Phase 1 (§15) is implemented; §17 records what implementing it decided. This document is the contract; change it in the same change that changes the design.
 
 ## 1. What this is
 
@@ -67,14 +66,14 @@ Each product runs its own copy inside its own backend process. There is no share
 
 | Package | Holds |
 |---|---|
-| `yodauth` (root) | `Subject`, `Principal`, `Config`, typed errors, `Service` that wires the rest, `NormalizeEmail`, `RevokeAll`, `DeleteSubject` |
+| `yodauth` (root) | `Subject`, `Principal`, typed errors and reasons, the hooks, `NormalizeEmail`, `RequireRecentSignIn`. It imports no other package of the library (§17) |
 | `session` | opaque session tokens: issue, resolve, touch, revoke, list |
 | `emaillink` | one-time links and codes: start, describe, redeem; purposes `sign_in`, `change_email`, `reset_password` |
 | `password` | Argon2id hashing (PHC strings), policy, rehash-on-verify, legacy verifiers (bcrypt) |
 | `idtoken` | verify Google and Apple ID tokens; link by `(issuer, sub)` |
 | `passkey` | WebAuthn registration and login (after v0, on `go-webauthn`) |
 | `mcpoauth` | OAuth 2.1 authorization server for MCP clients (Claude, ChatGPT, …) and the guard for the MCP endpoint itself |
-| `connectauth` | ConnectRPC interceptor, the `yodauth.v1.AuthService` handler, HTTP routes, cookies, the CORS handler |
+| `connectauth` | `Server`, which wires the rest from one `Config` and holds `RevokeAll`, `DisableSubject` and `DeleteSubject`; the ConnectRPC interceptor, the `yodauth.v1.AuthService` handler, cookies, the HTTP middleware (CORS, cross-origin protection, client address) |
 | `store` | the storage interfaces (§4) |
 | `store/memstore` | in-memory implementation, for tests and examples |
 | `authtest` | conformance suite every `Store` implementation must pass |
@@ -83,9 +82,11 @@ Each product runs its own copy inside its own backend process. There is no share
 | `pgstore` (own `go.mod`) | reference PostgreSQL `Store` on `pgx` with plain migrations (§4) |
 
 Dependencies are kept to: the standard library, `golang.org/x/crypto`, `golang.org/x/net/idna`,
-`golang.org/x/text/unicode/norm`, `connectrpc.com/connect`, `github.com/coreos/go-oidc/v3`, and
-later `github.com/go-webauthn/webauthn`. `pgstore` adds `pgx` in its own module, so products that
-bring their own `Store` never download it. A new dependency needs a reason in the PR.
+`golang.org/x/text/unicode/norm`, `connectrpc.com/connect`, `google.golang.org/protobuf` (the
+generated wire code), `github.com/coreos/go-oidc/v3`, and later `github.com/go-webauthn/webauthn`.
+The module needs Go 1.27. `pgstore` adds `pgx` in its own module, so products that
+bring their own `Store` never download it. A new dependency needs a reason in the PR. CI builds with the latest Go 1.27
+patch release, because `govulncheck` reports the standard library fixes of every earlier one.
 
 ## 4. Storage
 
@@ -535,3 +536,65 @@ invitation codes.
 - **Password normalisation: NFC or NFKC.** It must be settled before the first password hash is
   stored, because changing it later breaks every existing hash. Decide when phase 4 starts, from
   the text of NIST SP 800-63B-4 itself.
+
+## 17. Implementation notes (phase 1)
+
+Decisions taken while building phase 1, where the text above left room or could not be followed
+literally.
+
+- **Package layout.** Every package imports the root for its vocabulary, so the root cannot also
+  import them to wire a `Service`: that would be an import cycle. The wiring, and `RevokeAll`,
+  `DisableSubject` and `DeleteSubject`, live on `connectauth.Server`.
+- **`store.Store` is a struct** of the interfaces (`Tx`, `Identities`, `Sessions`, `Passwords`,
+  `Ephemeral`, `Limiter`), so the parts can sit on different backends. `OAuthGrants` and
+  `ExternalTokens` join with the phases that use them; `RevokeAll` will then revoke grants in the
+  same transaction. `Passwords` is in phase 1 because the first verification of an address
+  removes the subject's password (§7).
+- **`authtest.Run(t, factory)`** hands the factory a clock; a store must take TTLs and rate
+  windows from it, which is how the suite tests expiry without sleeping. `memstore` implements
+  `Tx` with an undo log, so the rollback cases run against it too.
+- **Link generations** are kept as the time of the address's last redemption, in `Ephemeral` with
+  the link TTL, rather than as a counter: a link created at or before it is dead. A counter key
+  needs to outlive every link it guards and `Ephemeral` cannot extend a TTL atomically; a
+  timestamp only needs to outlive the links older than it, which the link TTL guarantees.
+- **Equal work for refused starts.** A refused or taken address still gets a stored link, short
+  code and flow, marked as not admitted, so `Start` costs the same; only the queueing differs.
+  Such a link can never be redeemed.
+- **Short codes** are six uniform digits, compared in constant time against a hash bound to the
+  flow id. The fifth wrong guess kills the flow and its link; a counter also stops guesses racing
+  that kill. Spending the link spends its short code and the other way round.
+- **Mail.** `Mailer.Enqueue` receives a `LinkMail` with a `Kind`: `link` (URL and short code) or
+  `change_notice` (to the old address, with the new one masked, and no secret).
+- **The middleware is mandatory.** `Server.Middleware` does CORS, `CrossOriginProtection` and the
+  `ClientIP` call, and the interceptor refuses (`unavailable`) any call that did not pass through
+  it, so forgetting it fails closed instead of losing CSRF protection and per-IP limits.
+- **Cookie or token** is decided by the server: a request with `Origin` or `Sec-Fetch-Site` is a
+  browser and gets the cookie, never the token; anything else gets the token in the response. A
+  touch re-issues the cookie with `Max-Age` set to the new expiry.
+- **`ExchangeLegacyToken`** accepts each legacy token once (remembered for 7 days, longer than
+  hosted providers' ID tokens live). The session it issues has method `legacy` and no
+  `AuthenticatedAt`, so no step-up passes on it until the person signs in here.
+- **Wire contract.** Phase 1 ships the RPCs of §11 it needs: `StartEmailLink`,
+  `DescribeEmailLink`, `RedeemEmailLink`, `RedeemShortCode`, `StartEmailChange`,
+  `ExchangeLegacyToken`, `GetSession`, `ListSessions`, `RevokeSession`, `SignOut`,
+  `SignOutEverywhere`. Redemptions answer a shared `Redemption` message. No procedure is marked
+  side-effect free, so connect-go serves none of them over `GET`. `Failure.reason` numbers equal
+  `yodauth.Reason`'s and are never renumbered; an untyped error reaches the wire as a bare
+  `internal`.
+- **Dart.** The package is pure Dart (no Flutter dependency), so it tests with `dart test`.
+  `yodAuthHttpClient()` picks the platform client by conditional import, with
+  `credentials: "include"` on the web; the keystore adapter is a few lines in the app, shown in
+  `SessionStore`'s documentation.
+- **`pgstore`** is its own module (`github.com/YodSoft/yod-auth/pgstore`) so `pgx` never reaches
+  products that bring their own store. `Migrate` applies the embedded SQL files under an advisory
+  lock and records them in `yodauth_migrations`; products that run their own migration tool take
+  the same files from `Migrations()`. The transaction rides in the context, so the store parts
+  join it without new parameters. Expiry is compared against the injected clock in every
+  statement, never against the database's `now()`, which is what lets `authtest` run against it;
+  `Sweep` deletes expired rows in batches and is the product's to schedule. Sessions have no
+  foreign key to subjects, so deleting a subject deletes its sessions explicitly in the same
+  transaction. Until the root module is tagged, `pgstore/go.mod` points at it with a `replace`.
+- **End to end.** `connectauth`'s tests drive the generated Go client over real HTTP on
+  `memstore`. The Dart client's `test/e2e_test.dart` runs against `pgstore/internal/e2eserver`,
+  a fixture that serves `AuthService` on `pgstore` and hands out the mail it would have sent, so
+  the wire contract, both clients and the PostgreSQL store meet in one CI job.

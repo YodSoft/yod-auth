@@ -1,0 +1,8 @@
+version: v2
+plugins:
+  - local: protoc-gen-dart
+    out: clients/dart/lib/src/gen
+    include_imports: true
+    include_wkt: true
+  - local: protoc-gen-connect-dart
+    out: clients/dart/lib/src/gen

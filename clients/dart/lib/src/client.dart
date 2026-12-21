@@ -1,0 +1,144 @@
+import 'package:connectrpc/connect.dart';
+
+import 'failure.dart';
+import 'gen/yodauth/v1/auth.connect.client.dart';
+import 'gen/yodauth/v1/auth.pb.dart';
+import 'link.dart';
+import 'session_store.dart';
+
+/// Signs people in by e-mail link or short code and manages their sessions.
+///
+/// Build the transport with [yodAuthHttpClient] and [bearerInterceptor] over the same
+/// [SessionStore]:
+///
+/// ```dart
+/// final store = SecureSessionStore(const FlutterSecureStorage()); // CookieSessionStore() on web
+/// final transport = Transport(
+///   baseUrl: 'https://api.example.com',
+///   codec: const ProtoCodec(),
+///   httpClient: yodAuthHttpClient(),
+///   interceptors: [bearerInterceptor(store)],
+/// );
+/// final auth = YodAuth(transport, store);
+/// ```
+final class YodAuth {
+  YodAuth(Transport transport, this.store)
+    : client = AuthServiceClient(transport);
+
+  final AuthServiceClient client;
+  final SessionStore store;
+
+  /// Asks for a sign-in link and short code, and returns the flow id that
+  /// [redeemShortCode] needs on this device. It completes the same way whether or not the
+  /// address may sign in. [route] is a route name from the product's allow-list.
+  Future<String> startSignIn(String email, {String route = ''}) async {
+    final res = await client.startEmailLink(
+      StartEmailLinkRequest(email: email, route: route),
+    );
+    return res.flowId;
+  }
+
+  /// Asks for a link that moves the signed-in person to [newEmail]. Needs a recent sign-in;
+  /// otherwise it fails with [Failure_Reason.REASON_STALE_SIGN_IN].
+  Future<String> startEmailChange(String newEmail, {String route = ''}) async {
+    final res = await client.startEmailChange(
+      StartEmailChangeRequest(newEmail: newEmail, route: route),
+    );
+    return res.flowId;
+  }
+
+  /// What the link the app was opened with is for, without spending it: show the masked
+  /// address and a button.
+  Future<DescribeEmailLinkResponse> describe(Uri link) =>
+      client.describeEmailLink(DescribeEmailLinkRequest(code: _code(link)));
+
+  /// Redeems the link the app was opened with. Call it from a button, never on page load. A
+  /// used, expired or unknown link fails with [Failure_Reason.REASON_LINK_GONE].
+  Future<Redemption> redeem(Uri link) async {
+    final res = await client.redeemEmailLink(
+      RedeemEmailLinkRequest(code: _code(link)),
+    );
+    return _keep(res.redemption);
+  }
+
+  /// Redeems the 6-digit code from the e-mail, on the device that called [startSignIn].
+  Future<Redemption> redeemShortCode(String flowId, String shortCode) async {
+    final res = await client.redeemShortCode(
+      RedeemShortCodeRequest(flowId: flowId, shortCode: shortCode.trim()),
+    );
+    return _keep(res.redemption);
+  }
+
+  /// Trades a token of the identity provider the product is leaving for a session, once.
+  Future<ExchangeLegacyTokenResponse> exchangeLegacyToken(
+    String legacyToken,
+  ) async {
+    final res = await client.exchangeLegacyToken(
+      ExchangeLegacyTokenRequest(legacyToken: legacyToken),
+    );
+    if (res.token.isNotEmpty) await store.write(res.token);
+    return res;
+  }
+
+  /// The signed-in person and session, or null when signed out. A rejected session is cleared
+  /// from the store.
+  Future<GetSessionResponse?> currentSession() async {
+    try {
+      return await client.getSession(GetSessionRequest());
+    } on ConnectException catch (e) {
+      if (e.code == Code.unauthenticated) {
+        await store.clear();
+        return null;
+      }
+      rethrow;
+    }
+  }
+
+  /// The person's live sessions, most recently used first.
+  Future<List<Session>> listSessions() async =>
+      (await client.listSessions(ListSessionsRequest())).sessions;
+
+  /// Ends one of the person's sessions, for a "signed-in devices" screen.
+  Future<void> revokeSession(String sessionId) async {
+    await client.revokeSession(RevokeSessionRequest(sessionId: sessionId));
+  }
+
+  /// Signs out of this device. The local token is cleared even when the server has already
+  /// forgotten the session.
+  Future<void> signOut() => _clearing(() => client.signOut(SignOutRequest()));
+
+  /// Signs out of every device and disconnects every assistant.
+  Future<void> signOutEverywhere() =>
+      _clearing(() => client.signOutEverywhere(SignOutEverywhereRequest()));
+
+  /// Whether an error means the person must sign in again.
+  static bool isSignedOut(Object error) =>
+      error is ConnectException && error.code == Code.unauthenticated;
+
+  /// Whether an error means the link or short code must be requested again.
+  static bool isLinkGone(Object error) =>
+      reasonOf(error) == Failure_Reason.REASON_LINK_GONE;
+
+  static String _code(Uri link) {
+    final code = linkCode(link);
+    if (code == null) {
+      throw ArgumentError.value(link, 'link', 'carries no code');
+    }
+    return code;
+  }
+
+  Future<Redemption> _keep(Redemption r) async {
+    if (r.token.isNotEmpty) await store.write(r.token);
+    return r;
+  }
+
+  Future<void> _clearing(Future<Object> Function() call) async {
+    try {
+      await call();
+    } on ConnectException catch (e) {
+      if (e.code != Code.unauthenticated) rethrow;
+    } finally {
+      await store.clear();
+    }
+  }
+}

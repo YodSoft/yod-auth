@@ -1,0 +1,17 @@
+name: yod_auth
+description: Dart client for yod-auth, embeddable authentication for Go and ConnectRPC services.
+version: 0.1.0
+repository: https://github.com/YodSoft/yod-auth
+publish_to: none
+
+environment:
+  sdk: ^3.7.0
+
+dependencies:
+  connectrpc: ^2.0.1
+  fixnum: ^1.1.1
+  protobuf: ^6.0.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.0

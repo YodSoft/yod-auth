@@ -1,0 +1,109 @@
+//
+//  Generated code. Do not modify.
+//  source: yodauth/v1/auth.proto
+//
+
+import "package:connectrpc/connect.dart" as connect;
+import "auth.pb.dart" as yodauthv1auth;
+
+/// AuthService is what first-party clients call to sign in and manage their sessions.
+/// Browsers authenticate with an HttpOnly cookie the server sets; native clients send
+/// "Authorization: Bearer <token>". A request carrying both is refused, and so is any call made
+/// with an assistant's (OAuth) token.
+/// Every failure carries a Failure detail; clients branch on Failure.reason, never on a message.
+abstract final class AuthService {
+  /// Fully-qualified name of the AuthService service.
+  static const name = 'yodauth.v1.AuthService';
+
+  /// StartEmailLink e-mails a sign-in link and a short code. It answers the same whether or not
+  /// the address is known or admitted.
+  static const startEmailLink = connect.Spec(
+    '/$name/StartEmailLink',
+    connect.StreamType.unary,
+    yodauthv1auth.StartEmailLinkRequest.new,
+    yodauthv1auth.StartEmailLinkResponse.new,
+  );
+
+  /// DescribeEmailLink tells a redemption page what a link is for without spending it, so the
+  /// page can show a button. Mail scanners load pages; only people press buttons.
+  static const describeEmailLink = connect.Spec(
+    '/$name/DescribeEmailLink',
+    connect.StreamType.unary,
+    yodauthv1auth.DescribeEmailLinkRequest.new,
+    yodauthv1auth.DescribeEmailLinkResponse.new,
+  );
+
+  /// RedeemEmailLink spends the code from a link's fragment.
+  static const redeemEmailLink = connect.Spec(
+    '/$name/RedeemEmailLink',
+    connect.StreamType.unary,
+    yodauthv1auth.RedeemEmailLinkRequest.new,
+    yodauthv1auth.RedeemEmailLinkResponse.new,
+  );
+
+  /// RedeemShortCode spends the short code from the same e-mail, on the device that started it.
+  static const redeemShortCode = connect.Spec(
+    '/$name/RedeemShortCode',
+    connect.StreamType.unary,
+    yodauthv1auth.RedeemShortCodeRequest.new,
+    yodauthv1auth.RedeemShortCodeResponse.new,
+  );
+
+  /// StartEmailChange e-mails a link to a new address and a notice to the current one. It needs
+  /// a recent sign-in.
+  static const startEmailChange = connect.Spec(
+    '/$name/StartEmailChange',
+    connect.StreamType.unary,
+    yodauthv1auth.StartEmailChangeRequest.new,
+    yodauthv1auth.StartEmailChangeResponse.new,
+  );
+
+  /// ExchangeLegacyToken trades a valid token of the identity provider the product is leaving for
+  /// a session, once, so people already signed in stay signed in.
+  static const exchangeLegacyToken = connect.Spec(
+    '/$name/ExchangeLegacyToken',
+    connect.StreamType.unary,
+    yodauthv1auth.ExchangeLegacyTokenRequest.new,
+    yodauthv1auth.ExchangeLegacyTokenResponse.new,
+  );
+
+  /// GetSession returns the caller's subject and session.
+  static const getSession = connect.Spec(
+    '/$name/GetSession',
+    connect.StreamType.unary,
+    yodauthv1auth.GetSessionRequest.new,
+    yodauthv1auth.GetSessionResponse.new,
+  );
+
+  /// ListSessions returns the caller's live sessions, most recently used first.
+  static const listSessions = connect.Spec(
+    '/$name/ListSessions',
+    connect.StreamType.unary,
+    yodauthv1auth.ListSessionsRequest.new,
+    yodauthv1auth.ListSessionsResponse.new,
+  );
+
+  /// RevokeSession ends one of the caller's sessions.
+  static const revokeSession = connect.Spec(
+    '/$name/RevokeSession',
+    connect.StreamType.unary,
+    yodauthv1auth.RevokeSessionRequest.new,
+    yodauthv1auth.RevokeSessionResponse.new,
+  );
+
+  /// SignOut ends the caller's session.
+  static const signOut = connect.Spec(
+    '/$name/SignOut',
+    connect.StreamType.unary,
+    yodauthv1auth.SignOutRequest.new,
+    yodauthv1auth.SignOutResponse.new,
+  );
+
+  /// SignOutEverywhere ends every session of the caller and revokes every assistant grant.
+  static const signOutEverywhere = connect.Spec(
+    '/$name/SignOutEverywhere',
+    connect.StreamType.unary,
+    yodauthv1auth.SignOutEverywhereRequest.new,
+    yodauthv1auth.SignOutEverywhereResponse.new,
+  );
+}
