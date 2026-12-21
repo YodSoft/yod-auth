@@ -36,7 +36,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dart-lang/setup-dart@v1
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
       - run: dart pub get
-      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: dart format --output=none --set-exit-if-changed lib/yod_auth.dart lib/src/*.dart test
       - run: dart analyze --fatal-infos
       - run: dart test
+      - name: generated code is current
+        working-directory: .
+        run: |
+          dart pub global activate protoc_plugin
+          dart pub global activate connectrpc
+          export PATH="$PATH:$HOME/.pub-cache/bin"
+          go run github.com/bufbuild/buf/cmd/buf@latest generate --template buf.gen.dart.yaml
+          git diff --exit-code

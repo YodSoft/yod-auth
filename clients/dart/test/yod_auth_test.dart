@@ -1,0 +1,165 @@
+import 'package:connectrpc/connect.dart';
+import 'package:connectrpc/test.dart';
+import 'package:test/test.dart';
+import 'package:yod_auth/src/gen/yodauth/v1/auth.connect.spec.dart' as specs;
+import 'package:yod_auth/yod_auth.dart';
+
+ConnectException failure(Code code, Failure_Reason reason) => ConnectException(
+  code,
+  reason.name,
+  details: [
+    ErrorDetail('yodauth.v1.Failure', Failure(reason: reason).writeToBuffer()),
+  ],
+);
+
+void main() {
+  group('linkCode', () {
+    test('reads the code from the fragment', () {
+      expect(
+        linkCode(Uri.parse('https://app.example.com/auth/link#code=exl_abc')),
+        'exl_abc',
+      );
+    });
+    test('ignores the query, where a code would leak to logs', () {
+      expect(
+        linkCode(Uri.parse('https://app.example.com/auth/link?code=exl_abc')),
+        isNull,
+      );
+    });
+    test('null without a code', () {
+      expect(linkCode(Uri.parse('https://app.example.com/auth/link')), isNull);
+      expect(
+        linkCode(Uri.parse('https://app.example.com/auth/link#code=')),
+        isNull,
+      );
+      expect(
+        linkCode(Uri.parse('https://app.example.com/auth/link#%zz')),
+        isNull,
+      );
+    });
+  });
+
+  group('failureOf', () {
+    test('reads the Failure detail', () {
+      final e = failure(Code.notFound, Failure_Reason.REASON_LINK_GONE);
+      expect(reasonOf(e), Failure_Reason.REASON_LINK_GONE);
+      expect(YodAuth.isLinkGone(e), isTrue);
+    });
+    test('null for other errors', () {
+      expect(failureOf(StateError('x')), isNull);
+      expect(failureOf(ConnectException(Code.internal, 'x')), isNull);
+      expect(reasonOf(Exception()), Failure_Reason.REASON_UNSPECIFIED);
+    });
+  });
+
+  group('YodAuth', () {
+    late MemorySessionStore store;
+    late List<String?> seenAuth;
+    var signedIn = false;
+
+    YodAuth build() {
+      seenAuth = [];
+      final transport = FakeTransportBuilder()
+          .unary(specs.AuthService.startEmailLink, (req, ctx) {
+            seenAuth.add(ctx.requestHeaders['authorization']);
+            return StartEmailLinkResponse();
+          })
+          .unary(specs.AuthService.redeemEmailLink, (req, ctx) {
+            if (req.code != 'exl_good') {
+              throw failure(Code.notFound, Failure_Reason.REASON_LINK_GONE);
+            }
+            signedIn = true;
+            return RedeemEmailLinkResponse(
+              purpose: LinkPurpose.LINK_PURPOSE_SIGN_IN,
+              subject: Subject(
+                id: 's1',
+                email: 'ana@example.com',
+                emailVerified: true,
+              ),
+              token: 'exs_token',
+              continuePath: '/home',
+            );
+          })
+          .unary(specs.AuthService.getSession, (req, ctx) {
+            seenAuth.add(ctx.requestHeaders['authorization']);
+            if (!signedIn) {
+              throw failure(
+                Code.unauthenticated,
+                Failure_Reason.REASON_UNAUTHENTICATED,
+              );
+            }
+            return GetSessionResponse(subject: Subject(id: 's1'));
+          })
+          .unary(specs.AuthService.signOut, (req, ctx) {
+            if (!signedIn) {
+              throw failure(
+                Code.unauthenticated,
+                Failure_Reason.REASON_UNAUTHENTICATED,
+              );
+            }
+            signedIn = false;
+            return SignOutResponse();
+          })
+          .build(interceptors: [bearerInterceptor(store)]);
+      return YodAuth(transport, store);
+    }
+
+    setUp(() {
+      store = MemorySessionStore();
+      signedIn = false;
+    });
+
+    test('sign-in stores the token and sends it afterwards', () async {
+      final auth = build();
+      await auth.startSignIn('ana@example.com');
+      expect(seenAuth.single, isNull);
+      final res = await auth.redeem(
+        Uri.parse('https://app.example.com/auth/link#code=exl_good'),
+      );
+      expect(res.continuePath, '/home');
+      expect(await store.read(), 'exs_token');
+      final s = await auth.currentSession();
+      expect(s?.subject.id, 's1');
+      expect(seenAuth.last, 'Bearer exs_token');
+    });
+
+    test('a gone link is reported and stores nothing', () async {
+      final auth = build();
+      await expectLater(
+        auth.redeem(
+          Uri.parse('https://app.example.com/auth/link#code=exl_used'),
+        ),
+        throwsA(predicate(YodAuth.isLinkGone)),
+      );
+      expect(await store.read(), isNull);
+    });
+
+    test('redeem without a code is an argument error', () async {
+      expect(
+        () => build().redeem(Uri.parse('https://app.example.com/')),
+        throwsArgumentError,
+      );
+    });
+
+    test('a rejected session is cleared', () async {
+      store = MemorySessionStore('exs_stale');
+      final auth = build();
+      expect(await auth.currentSession(), isNull);
+      expect(await store.read(), isNull);
+    });
+
+    test(
+      'sign-out clears the token even if the server forgot the session',
+      () async {
+        store = MemorySessionStore('exs_stale');
+        await build().signOut();
+        expect(await store.read(), isNull);
+      },
+    );
+  });
+
+  test('CookieSessionStore refuses tokens', () async {
+    expect(() => const CookieSessionStore().write('exs_x'), throwsStateError);
+    expect(await const CookieSessionStore().read(), isNull);
+  });
+}
