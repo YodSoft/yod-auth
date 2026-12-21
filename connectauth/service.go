@@ -13,6 +13,7 @@ import (
 	yodauth "github.com/YodSoft/yod-auth"
 	"github.com/YodSoft/yod-auth/emaillink"
 	"github.com/YodSoft/yod-auth/idtoken"
+	"github.com/YodSoft/yod-auth/password"
 	yodauthv1 "github.com/YodSoft/yod-auth/proto/yodauth/v1"
 	"github.com/YodSoft/yod-auth/session"
 	"github.com/YodSoft/yod-auth/store"
@@ -396,6 +397,57 @@ func (a *authService) SignInWithIDToken(ctx context.Context, req *connect.Reques
 	resp := connect.NewResponse(out)
 	out.Token = a.deliver(&res.Issued, resp.Header())
 	return resp, nil
+}
+
+func (a *authService) StartPasswordReset(ctx context.Context, req *connect.Request[yodauthv1.StartPasswordResetRequest]) (*connect.Response[yodauthv1.StartPasswordResetResponse], error) {
+	if err := a.requirePassword(); err != nil {
+		return nil, err
+	}
+	ip, _ := clientIP(ctx)
+	id, err := a.s.links.StartReset(ctx, emaillink.StartRequest{Email: req.Msg.GetEmail(), Route: req.Msg.GetRoute(), IP: ip})
+	if err != nil {
+		return nil, toConnect(err)
+	}
+	return connect.NewResponse(&yodauthv1.StartPasswordResetResponse{FlowId: id}), nil
+}
+
+func (a *authService) requirePassword() error {
+	if a.s.pw == nil {
+		return connect.NewError(connect.CodeUnimplemented, errors.New("passwords are not configured"))
+	}
+	return nil
+}
+
+func (a *authService) SignInWithPassword(ctx context.Context, req *connect.Request[yodauthv1.SignInWithPasswordRequest]) (*connect.Response[yodauthv1.SignInWithPasswordResponse], error) {
+	if err := a.requirePassword(); err != nil {
+		return nil, err
+	}
+	ip, _ := clientIP(ctx)
+	res, err := a.s.pw.SignIn(ctx, password.SignInRequest{
+		Email: req.Msg.GetEmail(), Password: req.Msg.GetPassword(), IP: ip,
+		UserAgent: req.Header().Get("User-Agent"), Transport: transportOf(req.Header()),
+	})
+	if err != nil {
+		return nil, toConnect(err)
+	}
+	out := &yodauthv1.SignInWithPasswordResponse{Subject: subjectToProto(res.Subject), Session: a.sessionToProto(res.Issued.Row, res.Issued.Row.ID)}
+	resp := connect.NewResponse(out)
+	out.Token = a.deliver(&res.Issued, resp.Header())
+	return resp, nil
+}
+
+func (a *authService) SetPassword(ctx context.Context, req *connect.Request[yodauthv1.SetPasswordRequest]) (*connect.Response[yodauthv1.SetPasswordResponse], error) {
+	if err := a.requirePassword(); err != nil {
+		return nil, err
+	}
+	p, err := yodauth.RequirePrincipal(ctx)
+	if err != nil {
+		return nil, toConnect(err)
+	}
+	if err := a.s.pw.Set(ctx, p, req.Msg.GetPassword()); err != nil {
+		return nil, toConnect(err)
+	}
+	return connect.NewResponse(&yodauthv1.SetPasswordResponse{}), nil
 }
 
 func (a *authService) sessionToProto(r store.SessionRow, current string) *yodauthv1.Session {

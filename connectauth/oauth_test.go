@@ -9,12 +9,14 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
 	yodauth "github.com/YodSoft/yod-auth"
 	"github.com/YodSoft/yod-auth/authtest"
 	"github.com/YodSoft/yod-auth/connectauth"
+	"github.com/YodSoft/yod-auth/emaillink"
 	"github.com/YodSoft/yod-auth/mcpoauth"
 	yodauthv1 "github.com/YodSoft/yod-auth/proto/yodauth/v1"
 	"github.com/YodSoft/yod-auth/proto/yodauth/v1/yodauthv1connect"
@@ -248,5 +250,20 @@ func TestOAuthRPCsWithoutOAuth(t *testing.T) {
 	tok := e.signIn(t, "ana@example.com").Msg.GetRedemption().GetToken()
 	if _, err := e.client.ListGrants(ctx, req(&yodauthv1.ListGrantsRequest{}, bearer(tok)...)); connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Errorf("ListGrants without OAuth: %v", err)
+	}
+}
+
+func TestPasswordResetDisconnectsAssistants(t *testing.T) {
+	e := setupOAuth(t)
+	tk, _ := e.connectAssistant(t)
+	e.clock.Advance(time.Second) // links from before the last redemption are dead
+	if _, err := e.srv.Links().StartReset(ctx, emaillink.StartRequest{Email: "ana@example.com", IP: "127.0.0.1"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.client.RedeemEmailLink(ctx, req(&yodauthv1.RedeemEmailLinkRequest{Code: e.out.code(t)})); err != nil {
+		t.Fatal(err)
+	}
+	if code := e.mcp(t, tk.Access); code != http.StatusUnauthorized {
+		t.Errorf("assistant survived a password reset: %d", code)
 	}
 }

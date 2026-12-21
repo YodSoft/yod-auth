@@ -9,7 +9,8 @@ import 'gen/yodauth/v1/auth.pb.dart';
 import 'link.dart';
 import 'session_store.dart';
 
-/// Signs people in by e-mail link, short code, Google or Apple, and manages their sessions.
+/// Signs people in by e-mail link, short code, Google, Apple or password, and manages their
+/// sessions.
 ///
 /// Build the transport with [yodAuthHttpClient] and [bearerInterceptor] over the same
 /// [SessionStore]:
@@ -183,6 +184,42 @@ final class YodAuth {
     if (res.token.isNotEmpty) await store.write(res.token);
     return res;
   }
+
+  /// Asks for a password reset link and short code; it completes the same way whether or not the
+  /// address is known. Redeeming it (with [redeem] or [redeemShortCode]) removes the password,
+  /// signs out every device and assistant, and signs in here with purpose
+  /// [LinkPurpose.LINK_PURPOSE_RESET_PASSWORD]: then ask for a new password and call
+  /// [setPassword].
+  Future<String> startPasswordReset(String email, {String route = ''}) async {
+    final res = await client.startPasswordReset(
+      StartPasswordResetRequest(email: email, route: route),
+    );
+    return res.flowId;
+  }
+
+  /// Signs in with an e-mail and password. A mismatch fails with
+  /// [Failure_Reason.REASON_INVALID_CREDENTIALS], which never says whether the address exists.
+  Future<SignInWithPasswordResponse> signInWithPassword(
+    String email,
+    String password,
+  ) async {
+    final res = await client.signInWithPassword(
+      SignInWithPasswordRequest(email: email, password: password),
+    );
+    if (res.token.isNotEmpty) await store.write(res.token);
+    return res;
+  }
+
+  /// Sets the signed-in person's password and signs out their other devices. Needs a recent
+  /// sign-in. A password the policy refuses fails with [Failure_Reason.REASON_PASSWORD_TOO_SHORT],
+  /// [Failure_Reason.REASON_PASSWORD_TOO_LONG] or [Failure_Reason.REASON_PASSWORD_BLOCKED].
+  Future<void> setPassword(String password) async {
+    await client.setPassword(SetPasswordRequest(password: password));
+  }
+
+  /// Whether an error means the e-mail and password do not match.
+  static bool isInvalidCredentials(Object error) =>
+      reasonOf(error) == Failure_Reason.REASON_INVALID_CREDENTIALS;
 
   /// Whether an error means the person must prove the address by e-mail link before the
   /// provider can be linked.

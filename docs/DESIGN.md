@@ -1,6 +1,6 @@
 # yod-auth — design
 
-Status: v0. Phases 1 to 3 (§15) are implemented; §17 records what implementing them decided. This document is the contract; change it in the same change that changes the design.
+Status: v0. Phases 1 to 4 (§15), the whole of v0, are implemented; §17 records what implementing them decided. This document is the contract; change it in the same change that changes the design.
 
 ## 1. What this is
 
@@ -351,7 +351,8 @@ The default method. Possession of the mailbox is the factor.
 - Failed attempts are rate limited per subject and per client IP. Lockout is time-based, never
   permanent (a permanent lockout is a denial-of-service on the victim).
 - **Reset is an e-mail link** with purpose `reset_password`. A completed reset calls `RevokeAll`
-  (§4): every session and every assistant grant.
+  (§4): every session and every assistant grant. Redeeming it also removes the password and signs
+  the person in, so the app asks for a new one with `SetPassword` (§17, phase 4).
 
 ## 9. OAuth 2.1 server for MCP clients (`mcpoauth`)
 
@@ -534,9 +535,7 @@ invitation codes.
 
 ## 16. Open questions
 
-- **Password normalisation: NFC or NFKC.** It must be settled before the first password hash is
-  stored, because changing it later breaks every existing hash. Decide when phase 4 starts, from
-  the text of NIST SP 800-63B-4 itself.
+None. Password normalisation was settled at phase 4: NFC (§17).
 
 ## 17. Implementation notes
 
@@ -673,3 +672,38 @@ literally.
 - **Verification** uses `go-oidc` for signatures and key caching only; issuer, audience (any of
   the configured client IDs), expiry and `iat` (with `Skew`, default 1 minute) are checked by the
   library.
+
+### Phase 4 (`password`)
+
+- **Normalisation is NFC.** NIST SP 800-63B-4 says verifiers SHOULD apply NFC before
+  hashing and count each code point as one character; NFKC would also fold compatibility
+  characters, which the standard does not ask for and which a future library could fold
+  differently. `password.Normalize` is exported. Invalid UTF-8 is refused. Nothing is trimmed or
+  case-folded.
+- **Format, as tested.** New hashes are `$argon2id$v=19$m=…,t=…,p=1$<22-char salt>$<43-char key>`
+  (16-byte salt, 32-byte key, unpadded standard base64). Tests verify hashes written by libsodium
+  1.0.18 (`crypto_pwhash_str`), PHP's `password_hash` (Argon2id and `$2y$` bcrypt), and a
+  libsodium hash of an NFC password typed in decomposed form.
+- **Caps** default to 64 MiB, 10 passes and 4 lanes, raised to the configured parameters when
+  those are higher; bcrypt's cost cap defaults to 13. A hash over a cap, or malformed, verifies
+  nothing (and is reported in `Events`). Repeated or unknown PHC parameters are malformed.
+- **One error for every miss.** A wrong password, an unknown address and an address without a
+  password answer `REASON_INVALID_CREDENTIALS` (16) after one Argon2id computation each, against
+  a dummy hash computed at start-up. A disabled subject or an `Admission` refusal is reported only
+  after the password matched.
+- **Limits.** Attempts are counted per client IP (50) and per normalised address (10), per 15
+  minutes, before any hashing; the window is the lockout. The hashing semaphore (4 slots) waits at
+  most 2 seconds and then answers `REASON_UNAVAILABLE`.
+- **Policy reasons.** `REASON_PASSWORD_TOO_SHORT` (17), `REASON_PASSWORD_TOO_LONG` (18) and
+  `REASON_PASSWORD_BLOCKED` (19). The blocklist gets the person's e-mail and its local part, then
+  `Config.ContextWords`. The minimum is not checked at sign-in, so imported shorter passwords keep
+  working until changed.
+- **`SetPassword`** needs the caller's own session with a recent sign-in (an assistant's
+  `AuthenticatedAt` is zero, so it never passes) and ends the subject's other sessions; assistant
+  grants stay, as §6 says for a change. "Sign out everywhere" is the remedy that ends them.
+- **Reset, as built.** `StartPasswordReset` sends a link only to an existing, live subject and
+  answers the same otherwise; it never creates one. Redeeming checks that the address still
+  belongs to the subject the link was sent for, claims an unverified address (§7), removes the
+  password, runs `RevokeAll` (connectauth wires `emaillink.Config.RevokeAll` to it, so grants go
+  too) and issues a session in the same transaction. The app sees
+  `LINK_PURPOSE_RESET_PASSWORD` and asks for a new password.

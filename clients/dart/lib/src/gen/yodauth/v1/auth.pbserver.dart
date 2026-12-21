@@ -55,6 +55,12 @@ abstract class AuthServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $2.GetIDTokenNonceRequest request);
   $async.Future<$2.SignInWithIDTokenResponse> signInWithIDToken(
       $pb.ServerContext ctx, $2.SignInWithIDTokenRequest request);
+  $async.Future<$2.StartPasswordResetResponse> startPasswordReset(
+      $pb.ServerContext ctx, $2.StartPasswordResetRequest request);
+  $async.Future<$2.SignInWithPasswordResponse> signInWithPassword(
+      $pb.ServerContext ctx, $2.SignInWithPasswordRequest request);
+  $async.Future<$2.SetPasswordResponse> setPassword(
+      $pb.ServerContext ctx, $2.SetPasswordRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -92,6 +98,12 @@ abstract class AuthServiceBase extends $pb.GeneratedService {
         return $2.GetIDTokenNonceRequest();
       case 'SignInWithIDToken':
         return $2.SignInWithIDTokenRequest();
+      case 'StartPasswordReset':
+        return $2.StartPasswordResetRequest();
+      case 'SignInWithPassword':
+        return $2.SignInWithPasswordRequest();
+      case 'SetPassword':
+        return $2.SetPasswordRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -135,6 +147,12 @@ abstract class AuthServiceBase extends $pb.GeneratedService {
         return getIDTokenNonce(ctx, request as $2.GetIDTokenNonceRequest);
       case 'SignInWithIDToken':
         return signInWithIDToken(ctx, request as $2.SignInWithIDTokenRequest);
+      case 'StartPasswordReset':
+        return startPasswordReset(ctx, request as $2.StartPasswordResetRequest);
+      case 'SignInWithPassword':
+        return signInWithPassword(ctx, request as $2.SignInWithPasswordRequest);
+      case 'SetPassword':
+        return setPassword(ctx, request as $2.SetPasswordRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

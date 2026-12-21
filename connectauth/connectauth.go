@@ -23,6 +23,7 @@ import (
 	"github.com/YodSoft/yod-auth/emaillink"
 	"github.com/YodSoft/yod-auth/idtoken"
 	"github.com/YodSoft/yod-auth/mcpoauth"
+	"github.com/YodSoft/yod-auth/password"
 	"github.com/YodSoft/yod-auth/proto/yodauth/v1/yodauthv1connect"
 	"github.com/YodSoft/yod-auth/session"
 	"github.com/YodSoft/yod-auth/store"
@@ -67,6 +68,9 @@ type Config struct {
 	// IDToken turns on sign-in with Google and Apple. Optional. Admission and OnSubjectCreated
 	// default to EmailLink's; StepUp, Events, Now and Random to this Config's.
 	IDToken *idtoken.Config
+	// Password turns on password sign-in. Optional. Admission defaults to EmailLink's; StepUp,
+	// Events, Now and Random to this Config's. Resets go through EmailLink either way.
+	Password *password.Config
 
 	Events yodauth.Events
 	Now    func() time.Time
@@ -80,6 +84,7 @@ type Server struct {
 	links      *emaillink.Flow
 	oauth      *mcpoauth.Server
 	idt        *idtoken.Flow
+	pw         *password.Flow
 	public     map[string]bool
 	assistants map[string]bool
 	cookie     string
@@ -144,6 +149,10 @@ func New(cfg Config) (*Server, error) {
 	}
 	lc := cfg.EmailLink
 	lc.Now, lc.Random, lc.Events = orNow(lc.Now, cfg.Now), orRand(lc.Random, cfg.Random), orEvents(lc.Events, cfg.Events)
+	if lc.RevokeAll == nil {
+		// A reset ends assistant grants too, not only sessions.
+		lc.RevokeAll = s.revokeAll
+	}
 	if s.links, err = emaillink.New(st, s.sessions, lc); err != nil {
 		return nil, err
 	}
@@ -182,6 +191,19 @@ func New(cfg Config) (*Server, error) {
 			return nil, err
 		}
 	}
+	if cfg.Password != nil {
+		pc := *cfg.Password
+		if pc.Admission == nil {
+			pc.Admission = cfg.EmailLink.Admission
+		}
+		if pc.StepUp == 0 {
+			pc.StepUp = cfg.StepUp
+		}
+		pc.Now, pc.Random, pc.Events = orNow(pc.Now, cfg.Now), orRand(pc.Random, cfg.Random), orEvents(pc.Events, cfg.Events)
+		if s.pw, err = password.New(st, s.sessions, pc); err != nil {
+			return nil, err
+		}
+	}
 	s.public = map[string]bool{
 		yodauthv1connect.AuthServiceStartEmailLinkProcedure:      true,
 		yodauthv1connect.AuthServiceDescribeEmailLinkProcedure:   true,
@@ -190,6 +212,8 @@ func New(cfg Config) (*Server, error) {
 		yodauthv1connect.AuthServiceExchangeLegacyTokenProcedure: true,
 		yodauthv1connect.AuthServiceGetIDTokenNonceProcedure:     true,
 		yodauthv1connect.AuthServiceSignInWithIDTokenProcedure:   true,
+		yodauthv1connect.AuthServiceStartPasswordResetProcedure:  true,
+		yodauthv1connect.AuthServiceSignInWithPasswordProcedure:  true,
 	}
 	for _, p := range cfg.Public {
 		s.public[p] = true
@@ -278,6 +302,9 @@ func (s *Server) OAuth() *mcpoauth.Server { return s.oauth }
 // flow, mount its AppleCallback at AppleConfig.RedirectURI, outside Middleware.
 func (s *Server) IDToken() *idtoken.Flow { return s.idt }
 
+// Password is the password sign-in, nil unless Config.Password is set.
+func (s *Server) Password() *password.Flow { return s.pw }
+
 // prefixProbe is a well-formed token with the prefix p, to ask Owns whether two prefixes clash.
 func prefixProbe(p string) string { return p + "_" + strings.Repeat("A", 43) }
 
@@ -285,21 +312,23 @@ func prefixProbe(p string) string { return p + "_" + strings.Repeat("A", 43) }
 // everywhere" go through it; with the OAuth server it also revokes every assistant grant, so an
 // assistant an attacker connected does not survive the remedy.
 func (s *Server) RevokeAll(ctx context.Context, subjectID string) error {
-	err := s.cfg.Store.Tx.InTx(ctx, func(ctx context.Context) error {
-		if _, err := s.sessions.RevokeAllExcept(ctx, subjectID, ""); err != nil {
-			return err
-		}
-		if s.oauth != nil {
-			if _, err := s.oauth.RevokeAll(ctx, subjectID, "revoke_all"); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	if err != nil {
+	if err := s.cfg.Store.Tx.InTx(ctx, func(ctx context.Context) error { return s.revokeAll(ctx, subjectID) }); err != nil {
 		return err
 	}
 	s.cfg.Events.Emit(ctx, yodauth.Event{Type: yodauth.EventRevokedAll, At: s.cfg.Now(), Subject: subjectID})
+	return nil
+}
+
+// revokeAll is RevokeAll inside the caller's transaction.
+func (s *Server) revokeAll(ctx context.Context, subjectID string) error {
+	if _, err := s.sessions.RevokeAllExcept(ctx, subjectID, ""); err != nil {
+		return err
+	}
+	if s.oauth != nil {
+		if _, err := s.oauth.RevokeAll(ctx, subjectID, "revoke_all"); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

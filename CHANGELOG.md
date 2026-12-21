@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+- `password`: sign-in with Argon2id hashes in the PHC format libsodium reads, NFC normalisation,
+  parameter caps, rehash on verify that never undoes a concurrent reset, imported bcrypt hashes
+  replaced at the first sign-in, the NIST SP 800-63B-4 length policy with a blocklist hook, a
+  bounded hashing semaphore, equal work for unknown addresses, and reset by e-mail link, which
+  revokes every session and assistant. `StartPasswordReset`, `SignInWithPassword` and
+  `SetPassword` on the AuthService and in the Dart client.
 - `idtoken`: sign-in with Google and Apple ID tokens from native SDKs and the web, verified
   server-side with single-use nonces, e-mail linking only where the provider vouches for the
   address, linking by a signed-in caller, Apple's web `form_post` callback, and Apple token

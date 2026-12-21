@@ -26,6 +26,10 @@ var codes = map[yodauth.Reason]connect.Code{
 	yodauth.ReasonUnavailable:         connect.CodeUnavailable,
 	yodauth.ReasonRequestGone:         connect.CodeNotFound,
 	yodauth.ReasonEmailProofRequired:  connect.CodeFailedPrecondition,
+	yodauth.ReasonInvalidCredentials:  connect.CodeUnauthenticated,
+	yodauth.ReasonPasswordTooShort:    connect.CodeInvalidArgument,
+	yodauth.ReasonPasswordTooLong:     connect.CodeInvalidArgument,
+	yodauth.ReasonPasswordBlocked:     connect.CodeInvalidArgument,
 }
 
 // toConnect turns an error into a Connect error with a Failure detail. Errors that are not typed

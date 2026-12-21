@@ -385,6 +385,33 @@ void main() {
     );
   });
 
+  test('password: set, sign in, reset', () async {
+    const pw = 'a long and memorable passphrase';
+    final email = freshEmail();
+    final auth = client();
+    await signIn(auth, email);
+    await auth.setPassword(pw);
+
+    final other = client();
+    await expectLater(
+      other.signInWithPassword(email, '$pw!'),
+      throwsA(predicate(YodAuth.isInvalidCredentials)),
+    );
+    final res = await other.signInWithPassword(email, pw);
+    expect(res.session.method, 'password');
+
+    await other.startPasswordReset(email);
+    final r = await other.redeem((await mailTo(email)).link);
+    expect(r.purpose, LinkPurpose.LINK_PURPOSE_RESET_PASSWORD);
+    expect(await auth.currentSession(), isNull);
+    await expectLater(
+      client().signInWithPassword(email, pw),
+      throwsA(predicate(YodAuth.isInvalidCredentials)),
+    );
+    await other.setPassword('$pw!');
+    await client().signInWithPassword(email, '$pw!');
+  });
+
   test('a made-up token is not a session', () async {
     final store = MemorySessionStore();
     await store.write('exs_${'A' * 43}');

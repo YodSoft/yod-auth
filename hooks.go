@@ -9,7 +9,7 @@ import (
 // never taken from an anonymous caller.
 type Purpose string
 
-// Purposes. reset_password arrives with passwords.
+// Purposes.
 const (
 	PurposeSignIn        Purpose = "sign_in"
 	PurposeChangeEmail   Purpose = "change_email"
@@ -141,6 +141,10 @@ const (
 	EventExternalLinked     EventType = "external_linked"
 	EventAppleTokenFailed   EventType = "apple_token_failed" // no refresh token kept: revocation will not be possible
 	EventAppleRevoked       EventType = "apple_revoked"
+	EventPasswordSet        EventType = "password_set"
+	EventPasswordFailed     EventType = "password_failed" // a wrong password for a known subject
+	EventPasswordRehashed   EventType = "password_rehashed"
+	EventPasswordReset      EventType = "password_reset" // a reset link was redeemed: password removed, everything revoked
 )
 
 // Event is an audit record. It never carries a secret.

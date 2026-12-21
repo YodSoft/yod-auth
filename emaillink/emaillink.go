@@ -61,9 +61,13 @@ type Config struct {
 	Mailer    yodauth.Mailer
 	// OnSubjectCreated runs in the transaction that creates a subject. Optional.
 	OnSubjectCreated yodauth.SubjectCreated
-	Events           yodauth.Events
-	Now              func() time.Time
-	Random           io.Reader
+	// RevokeAll ends everything a subject holds, inside the transaction of a password reset.
+	// Default: every session. connectauth sets it to Server.RevokeAll, which revokes assistant
+	// grants too.
+	RevokeAll func(ctx context.Context, subjectID string) error
+	Events    yodauth.Events
+	Now       func() time.Time
+	Random    io.Reader
 }
 
 // Flow runs e-mail links.
@@ -125,6 +129,12 @@ func New(s store.Store, sessions *session.Manager, cfg Config) (*Flow, error) {
 	}
 	if cfg.Random == nil {
 		cfg.Random = rand.Reader
+	}
+	if cfg.RevokeAll == nil {
+		cfg.RevokeAll = func(ctx context.Context, subjectID string) error {
+			_, err := sessions.RevokeAllExcept(ctx, subjectID, "")
+			return err
+		}
 	}
 	return &Flow{cfg: cfg, store: s, sessions: sessions, redeem: u.String()}, nil
 }
@@ -236,6 +246,43 @@ func (f *Flow) Start(ctx context.Context, req StartRequest) (string, error) {
 		subject = existing.ID
 	}
 	return f.issue(ctx, pending{Email: email, Purpose: yodauth.PurposeSignIn, Route: route, Admitted: admitted}, subject, req.IP, "")
+}
+
+// StartReset sends a password reset link. Only an existing, live subject gets one, but the answer
+// and the work are the same either way. Redeeming it removes the password, ends every session
+// and assistant grant, and signs the person in, for the app to ask for a new password.
+func (f *Flow) StartReset(ctx context.Context, req StartRequest) (string, error) {
+	email, err := yodauth.NormalizeEmail(req.Email)
+	if err != nil {
+		return "", err
+	}
+	route, err := f.route(req.Route)
+	if err != nil {
+		return "", err
+	}
+	if err := f.limits(ctx, req.IP, email); err != nil {
+		return "", err
+	}
+	existing, err := f.store.Identities.ByEmail(ctx, email)
+	if err != nil {
+		return "", fmt.Errorf("emaillink: lookup: %w", err)
+	}
+	admitted := existing != nil && !existing.Disabled()
+	subject := ""
+	if existing != nil {
+		subject = existing.ID
+	}
+	if admitted {
+		d, err := f.cfg.Admission.MaySignIn(ctx, yodauth.AdmissionRequest{
+			Method: yodauth.MethodEmailLink, Purpose: yodauth.PurposeResetPassword, Stage: yodauth.StageStart,
+			Email: email, Subject: existing,
+		})
+		if err != nil {
+			return "", fmt.Errorf("emaillink: admission: %w", err)
+		}
+		admitted = d == yodauth.Allow
+	}
+	return f.issue(ctx, pending{Email: email, Purpose: yodauth.PurposeResetPassword, Route: route, Subject: subject, Admitted: admitted}, subject, req.IP, "")
 }
 
 // ChangeRequest asks to move a signed-in subject to a new address. The caller has already
@@ -569,6 +616,25 @@ func (f *Flow) finish(ctx context.Context, p pending, caller, ip, ua string, tra
 			res.Subject, res.Created, res.Session = s, created, &is
 			return nil
 		})
+	case yodauth.PurposeResetPassword:
+		if transport == "" {
+			transport = store.TransportBearer
+		}
+		err = f.store.Tx.InTx(ctx, func(ctx context.Context) error {
+			s, err := f.reset(ctx, p, now)
+			if err != nil {
+				return err
+			}
+			is, err := f.sessions.Issue(ctx, session.IssueRequest{Subject: s.ID, Method: yodauth.MethodEmailLink, Transport: transport, UserAgent: ua, IP: ip})
+			if err != nil {
+				return err
+			}
+			res.Subject, res.Session = s, &is
+			return nil
+		})
+		if err == nil {
+			f.cfg.Events.Emit(ctx, yodauth.Event{Type: yodauth.EventPasswordReset, At: now, Subject: res.Subject.ID, IP: ip})
+		}
 	case yodauth.PurposeChangeEmail:
 		if caller != p.Subject {
 			// Opened by someone else: spent anyway, so a forwarded link is dead for everyone.
@@ -667,6 +733,42 @@ func (f *Flow) signIn(ctx context.Context, p pending, now time.Time) (yodauth.Su
 	}
 	f.cfg.Events.Emit(ctx, yodauth.Event{Type: yodauth.EventSubjectCreated, At: now, Subject: s.ID, Email: p.Email, Method: yodauth.MethodEmailLink})
 	return s, true, nil
+}
+
+// reset removes the password of the subject the link was sent for and ends everything it holds,
+// inside the caller's transaction. The address must still belong to that subject.
+func (f *Flow) reset(ctx context.Context, p pending, now time.Time) (yodauth.Subject, error) {
+	s, err := f.liveSubject(ctx, p.Subject)
+	if err != nil {
+		return yodauth.Subject{}, err
+	}
+	if s.Email != p.Email {
+		return yodauth.Subject{}, yodauth.ErrLinkGone // the address moved since the link was sent
+	}
+	d, err := f.cfg.Admission.MaySignIn(ctx, yodauth.AdmissionRequest{
+		Method: yodauth.MethodEmailLink, Purpose: p.Purpose, Stage: yodauth.StageRedeem, Email: p.Email, Subject: &s,
+	})
+	if err != nil {
+		return yodauth.Subject{}, fmt.Errorf("emaillink: admission: %w", err)
+	}
+	if d == yodauth.Deny {
+		return yodauth.Subject{}, yodauth.ErrNotAdmitted
+	}
+	if !s.EmailVerified() {
+		if err := f.claim(ctx, s.ID, p.Email, now); err != nil {
+			return yodauth.Subject{}, err
+		}
+		s.EmailVerifiedAt = now
+	}
+	if f.store.Passwords != nil {
+		if err := f.store.Passwords.Delete(ctx, s.ID); err != nil {
+			return yodauth.Subject{}, fmt.Errorf("emaillink: reset: %w", err)
+		}
+	}
+	if err := f.cfg.RevokeAll(ctx, s.ID); err != nil {
+		return yodauth.Subject{}, err
+	}
+	return s, nil
 }
 
 // claim is the first proof of an address on a subject that existed unverified. Whoever registered

@@ -108,6 +108,19 @@ class Failure_Reason extends $pb.ProtobufEnum {
   static const Failure_Reason REASON_EMAIL_PROOF_REQUIRED =
       Failure_Reason._(15, _omitEnumNames ? '' : 'REASON_EMAIL_PROOF_REQUIRED');
 
+  /// The e-mail and password do not match. It does not say which is wrong.
+  static const Failure_Reason REASON_INVALID_CREDENTIALS =
+      Failure_Reason._(16, _omitEnumNames ? '' : 'REASON_INVALID_CREDENTIALS');
+
+  /// A new password breaks the policy: fewer characters than the minimum, more than 256 bytes,
+  /// or on the product's blocklist.
+  static const Failure_Reason REASON_PASSWORD_TOO_SHORT =
+      Failure_Reason._(17, _omitEnumNames ? '' : 'REASON_PASSWORD_TOO_SHORT');
+  static const Failure_Reason REASON_PASSWORD_TOO_LONG =
+      Failure_Reason._(18, _omitEnumNames ? '' : 'REASON_PASSWORD_TOO_LONG');
+  static const Failure_Reason REASON_PASSWORD_BLOCKED =
+      Failure_Reason._(19, _omitEnumNames ? '' : 'REASON_PASSWORD_BLOCKED');
+
   static const $core.List<Failure_Reason> values = <Failure_Reason>[
     REASON_UNSPECIFIED,
     REASON_UNAUTHENTICATED,
@@ -125,10 +138,14 @@ class Failure_Reason extends $pb.ProtobufEnum {
     REASON_UNAVAILABLE,
     REASON_REQUEST_GONE,
     REASON_EMAIL_PROOF_REQUIRED,
+    REASON_INVALID_CREDENTIALS,
+    REASON_PASSWORD_TOO_SHORT,
+    REASON_PASSWORD_TOO_LONG,
+    REASON_PASSWORD_BLOCKED,
   ];
 
   static final $core.List<Failure_Reason?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 15);
+      $pb.ProtobufEnum.$_initByValueList(values, 19);
   static Failure_Reason? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

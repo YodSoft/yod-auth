@@ -2673,6 +2673,407 @@ class SignInWithIDTokenResponse extends $pb.GeneratedMessage {
   void clearToken() => $_clearField(5);
 }
 
+class StartPasswordResetRequest extends $pb.GeneratedMessage {
+  factory StartPasswordResetRequest({
+    $core.String? email,
+    $core.String? route,
+  }) {
+    final result = StartPasswordResetRequest._();
+    if (email != null) result.email = email;
+    if (route != null) result.route = route;
+    return result;
+  }
+
+  StartPasswordResetRequest._();
+
+  factory StartPasswordResetRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StartPasswordResetRequest()..mergeFromBuffer(data, registry);
+  factory StartPasswordResetRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StartPasswordResetRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'StartPasswordResetRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: StartPasswordResetRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'email')
+    ..aOS(2, _omitFieldNames ? '' : 'route')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StartPasswordResetRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StartPasswordResetRequest copyWith(
+          void Function(StartPasswordResetRequest) updates) =>
+      super.copyWith((message) => updates(message as StartPasswordResetRequest))
+          as StartPasswordResetRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use StartPasswordResetRequest() / StartPasswordResetRequest.new instead')
+  static StartPasswordResetRequest create() => StartPasswordResetRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      StartPasswordResetRequest._();
+  @$core.override
+  StartPasswordResetRequest createEmptyInstance() =>
+      StartPasswordResetRequest._();
+  @$core.pragma('dart2js:noInline')
+  static StartPasswordResetRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<StartPasswordResetRequest>(
+          StartPasswordResetRequest.$_createMessage);
+  static StartPasswordResetRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get email => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set email($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEmail() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEmail() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get route => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set route($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRoute() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRoute() => $_clearField(2);
+}
+
+class StartPasswordResetResponse extends $pb.GeneratedMessage {
+  factory StartPasswordResetResponse({
+    $core.String? flowId,
+  }) {
+    final result = StartPasswordResetResponse._();
+    if (flowId != null) result.flowId = flowId;
+    return result;
+  }
+
+  StartPasswordResetResponse._();
+
+  factory StartPasswordResetResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StartPasswordResetResponse()..mergeFromBuffer(data, registry);
+  factory StartPasswordResetResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StartPasswordResetResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'StartPasswordResetResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: StartPasswordResetResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'flowId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StartPasswordResetResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StartPasswordResetResponse copyWith(
+          void Function(StartPasswordResetResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as StartPasswordResetResponse))
+          as StartPasswordResetResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use StartPasswordResetResponse() / StartPasswordResetResponse.new instead')
+  static StartPasswordResetResponse create() => StartPasswordResetResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      StartPasswordResetResponse._();
+  @$core.override
+  StartPasswordResetResponse createEmptyInstance() =>
+      StartPasswordResetResponse._();
+  @$core.pragma('dart2js:noInline')
+  static StartPasswordResetResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<StartPasswordResetResponse>(
+          StartPasswordResetResponse.$_createMessage);
+  static StartPasswordResetResponse? _defaultInstance;
+
+  /// As in StartEmailLinkResponse: RedeemShortCode needs it.
+  @$pb.TagNumber(1)
+  $core.String get flowId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set flowId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasFlowId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearFlowId() => $_clearField(1);
+}
+
+class SignInWithPasswordRequest extends $pb.GeneratedMessage {
+  factory SignInWithPasswordRequest({
+    $core.String? email,
+    $core.String? password,
+  }) {
+    final result = SignInWithPasswordRequest._();
+    if (email != null) result.email = email;
+    if (password != null) result.password = password;
+    return result;
+  }
+
+  SignInWithPasswordRequest._();
+
+  factory SignInWithPasswordRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SignInWithPasswordRequest()..mergeFromBuffer(data, registry);
+  factory SignInWithPasswordRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SignInWithPasswordRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SignInWithPasswordRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: SignInWithPasswordRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'email')
+    ..aOS(2, _omitFieldNames ? '' : 'password')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignInWithPasswordRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignInWithPasswordRequest copyWith(
+          void Function(SignInWithPasswordRequest) updates) =>
+      super.copyWith((message) => updates(message as SignInWithPasswordRequest))
+          as SignInWithPasswordRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SignInWithPasswordRequest() / SignInWithPasswordRequest.new instead')
+  static SignInWithPasswordRequest create() => SignInWithPasswordRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SignInWithPasswordRequest._();
+  @$core.override
+  SignInWithPasswordRequest createEmptyInstance() =>
+      SignInWithPasswordRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SignInWithPasswordRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SignInWithPasswordRequest>(
+          SignInWithPasswordRequest.$_createMessage);
+  static SignInWithPasswordRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get email => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set email($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEmail() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEmail() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get password => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set password($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPassword() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPassword() => $_clearField(2);
+}
+
+class SignInWithPasswordResponse extends $pb.GeneratedMessage {
+  factory SignInWithPasswordResponse({
+    Subject? subject,
+    Session? session,
+    $core.String? token,
+  }) {
+    final result = SignInWithPasswordResponse._();
+    if (subject != null) result.subject = subject;
+    if (session != null) result.session = session;
+    if (token != null) result.token = token;
+    return result;
+  }
+
+  SignInWithPasswordResponse._();
+
+  factory SignInWithPasswordResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SignInWithPasswordResponse()..mergeFromBuffer(data, registry);
+  factory SignInWithPasswordResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SignInWithPasswordResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SignInWithPasswordResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: SignInWithPasswordResponse.$_createMessage)
+    ..aOM<Subject>(1, _omitFieldNames ? '' : 'subject',
+        subBuilder: Subject.$_createMessage)
+    ..aOM<Session>(2, _omitFieldNames ? '' : 'session',
+        subBuilder: Session.$_createMessage)
+    ..aOS(3, _omitFieldNames ? '' : 'token')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignInWithPasswordResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignInWithPasswordResponse copyWith(
+          void Function(SignInWithPasswordResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as SignInWithPasswordResponse))
+          as SignInWithPasswordResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SignInWithPasswordResponse() / SignInWithPasswordResponse.new instead')
+  static SignInWithPasswordResponse create() => SignInWithPasswordResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SignInWithPasswordResponse._();
+  @$core.override
+  SignInWithPasswordResponse createEmptyInstance() =>
+      SignInWithPasswordResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SignInWithPasswordResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SignInWithPasswordResponse>(
+          SignInWithPasswordResponse.$_createMessage);
+  static SignInWithPasswordResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Subject get subject => $_getN(0);
+  @$pb.TagNumber(1)
+  set subject(Subject value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSubject() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSubject() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Subject ensureSubject() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  Session get session => $_getN(1);
+  @$pb.TagNumber(2)
+  set session(Session value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSession() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSession() => $_clearField(2);
+  @$pb.TagNumber(2)
+  Session ensureSession() => $_ensure(1);
+
+  /// As in Redemption: empty for browsers, which get a cookie.
+  @$pb.TagNumber(3)
+  $core.String get token => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set token($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasToken() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearToken() => $_clearField(3);
+}
+
+class SetPasswordRequest extends $pb.GeneratedMessage {
+  factory SetPasswordRequest({
+    $core.String? password,
+  }) {
+    final result = SetPasswordRequest._();
+    if (password != null) result.password = password;
+    return result;
+  }
+
+  SetPasswordRequest._();
+
+  factory SetPasswordRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetPasswordRequest()..mergeFromBuffer(data, registry);
+  factory SetPasswordRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetPasswordRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetPasswordRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: SetPasswordRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'password')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetPasswordRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetPasswordRequest copyWith(void Function(SetPasswordRequest) updates) =>
+      super.copyWith((message) => updates(message as SetPasswordRequest))
+          as SetPasswordRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SetPasswordRequest() / SetPasswordRequest.new instead')
+  static SetPasswordRequest create() => SetPasswordRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SetPasswordRequest._();
+  @$core.override
+  SetPasswordRequest createEmptyInstance() => SetPasswordRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetPasswordRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetPasswordRequest>(
+          SetPasswordRequest.$_createMessage);
+  static SetPasswordRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get password => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set password($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPassword() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPassword() => $_clearField(1);
+}
+
+class SetPasswordResponse extends $pb.GeneratedMessage {
+  factory SetPasswordResponse() => SetPasswordResponse._();
+
+  SetPasswordResponse._();
+
+  factory SetPasswordResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetPasswordResponse()..mergeFromBuffer(data, registry);
+  factory SetPasswordResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetPasswordResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetPasswordResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'yodauth.v1'),
+      createEmptyInstance: SetPasswordResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetPasswordResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetPasswordResponse copyWith(void Function(SetPasswordResponse) updates) =>
+      super.copyWith((message) => updates(message as SetPasswordResponse))
+          as SetPasswordResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use SetPasswordResponse() / SetPasswordResponse.new instead')
+  static SetPasswordResponse create() => SetPasswordResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SetPasswordResponse._();
+  @$core.override
+  SetPasswordResponse createEmptyInstance() => SetPasswordResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SetPasswordResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetPasswordResponse>(
+          SetPasswordResponse.$_createMessage);
+  static SetPasswordResponse? _defaultInstance;
+}
+
 /// Failure is the error detail of every failed call.
 class Failure extends $pb.GeneratedMessage {
   factory Failure({
@@ -2867,6 +3268,29 @@ class AuthServiceApi {
           $pb.ClientContext? ctx, SignInWithIDTokenRequest request) =>
       _client.invoke<SignInWithIDTokenResponse>(ctx, 'AuthService',
           'SignInWithIDToken', request, SignInWithIDTokenResponse());
+
+  /// StartPasswordReset e-mails a reset link and short code. It answers the same whether or not
+  /// the address is known. Redeeming the link removes the password, ends every session and
+  /// assistant, and signs the person in (purpose LINK_PURPOSE_RESET_PASSWORD), for the app to ask
+  /// for a new password with SetPassword.
+  $async.Future<StartPasswordResetResponse> startPasswordReset(
+          $pb.ClientContext? ctx, StartPasswordResetRequest request) =>
+      _client.invoke<StartPasswordResetResponse>(ctx, 'AuthService',
+          'StartPasswordReset', request, StartPasswordResetResponse());
+
+  /// SignInWithPassword signs in with an e-mail and password. A wrong password, an unknown
+  /// address and an address without a password all fail with REASON_INVALID_CREDENTIALS.
+  $async.Future<SignInWithPasswordResponse> signInWithPassword(
+          $pb.ClientContext? ctx, SignInWithPasswordRequest request) =>
+      _client.invoke<SignInWithPasswordResponse>(ctx, 'AuthService',
+          'SignInWithPassword', request, SignInWithPasswordResponse());
+
+  /// SetPassword sets the caller's password and ends the caller's other sessions. It needs a recent
+  /// sign-in.
+  $async.Future<SetPasswordResponse> setPassword(
+          $pb.ClientContext? ctx, SetPasswordRequest request) =>
+      _client.invoke<SetPasswordResponse>(
+          ctx, 'AuthService', 'SetPassword', request, SetPasswordResponse());
 }
 
 const $core.bool _omitFieldNames =

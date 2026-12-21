@@ -326,4 +326,63 @@ extension type AuthServiceClient (connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// StartPasswordReset e-mails a reset link and short code. It answers the same whether or not
+  /// the address is known. Redeeming the link removes the password, ends every session and
+  /// assistant, and signs the person in (purpose LINK_PURPOSE_RESET_PASSWORD), for the app to ask
+  /// for a new password with SetPassword.
+  Future<yodauthv1auth.StartPasswordResetResponse> startPasswordReset(
+    yodauthv1auth.StartPasswordResetRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.AuthService.startPasswordReset,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// SignInWithPassword signs in with an e-mail and password. A wrong password, an unknown
+  /// address and an address without a password all fail with REASON_INVALID_CREDENTIALS.
+  Future<yodauthv1auth.SignInWithPasswordResponse> signInWithPassword(
+    yodauthv1auth.SignInWithPasswordRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.AuthService.signInWithPassword,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// SetPassword sets the caller's password and ends the caller's other sessions. It needs a recent
+  /// sign-in.
+  Future<yodauthv1auth.SetPasswordResponse> setPassword(
+    yodauthv1auth.SetPasswordRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.AuthService.setPassword,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }
