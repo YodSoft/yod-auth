@@ -28,6 +28,32 @@ jobs:
           go run github.com/bufbuild/buf/cmd/buf@latest generate
           git diff --exit-code
 
+  pgstore:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pgstore
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      YODAUTH_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: pgstore/go.mod
+      - run: go vet ./...
+      - run: go run honnef.co/go/tools/cmd/staticcheck@latest ./...
+      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+      - run: go test -race ./...
+
   dart:
     runs-on: ubuntu-latest
     defaults:

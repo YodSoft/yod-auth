@@ -1,7 +1,6 @@
 # yod-auth — design
 
-Status: v0. Phase 1 (§15) is implemented except `pgstore`; §17 records what implementing it
-decided. This document is the contract; change it in the same change that changes the design.
+Status: v0. Phase 1 (§15) is implemented; §17 records what implementing it decided. This document is the contract; change it in the same change that changes the design.
 
 ## 1. What this is
 
@@ -585,3 +584,12 @@ literally.
   `yodAuthHttpClient()` picks the platform client by conditional import, with
   `credentials: "include"` on the web; the keystore adapter is a few lines in the app, shown in
   `SessionStore`'s documentation.
+- **`pgstore`** is its own module (`github.com/YodSoft/yod-auth/pgstore`) so `pgx` never reaches
+  products that bring their own store. `Migrate` applies the embedded SQL files under an advisory
+  lock and records them in `yodauth_migrations`; products that run their own migration tool take
+  the same files from `Migrations()`. The transaction rides in the context, so the store parts
+  join it without new parameters. Expiry is compared against the injected clock in every
+  statement, never against the database's `now()`, which is what lets `authtest` run against it;
+  `Sweep` deletes expired rows in batches and is the product's to schedule. Sessions have no
+  foreign key to subjects, so deleting a subject deletes its sessions explicitly in the same
+  transaction. Until the root module is tagged, `pgstore/go.mod` points at it with a `replace`.

@@ -11,7 +11,7 @@ service and no per-user fee.
 
 ```go
 srv, err := connectauth.New(connectauth.Config{
-	Store:   myStore, // or memstore.New(nil) to try it out
+	Store:   pgstore.New(pool), // after pgstore.Migrate(ctx, pool); memstore.New(nil) to try it out
 	Session: session.Config{Prefix: "exs"},
 	EmailLink: emaillink.Config{
 		RedeemURL:    "https://app.example.com/auth/link",
@@ -32,7 +32,7 @@ mux.Handle(mypbconnect.NewMyServiceHandler(svc, connect.WithInterceptors(srv.Int
 log.Fatal(http.ListenAndServe(":8080", srv.Middleware(mux)))
 ```
 
-Inside your handlers, `yodauth.RequirePrincipal(ctx)` says who is calling. The Dart client is in
+`pgstore` is a separate module, so `pgx` is only in your build if you use it. Inside your handlers, `yodauth.RequirePrincipal(ctx)` says who is calling. The Dart client is in
 [`clients/dart`](clients/dart).
 
 ## Planned
@@ -42,7 +42,6 @@ Inside your handlers, `yodauth.RequirePrincipal(ctx)` says who is calling. The D
 - Passwords with Argon2id, including import of bcrypt hashes.
 - Sign in with Google and Apple from native SDKs, verified server-side.
 - An OAuth 2.1 authorization server for MCP clients, with the guard for the MCP endpoint.
-- A reference PostgreSQL store, and a conformance suite for your own.
 - Passkeys, after v0.
 
 ## Not planned
