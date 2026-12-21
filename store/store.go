@@ -26,6 +26,8 @@ type Store struct {
 	Passwords  Passwords
 	Ephemeral  Ephemeral
 	Limiter    Limiter
+	// OAuthGrants is needed only with mcpoauth.
+	OAuthGrants OAuthGrants
 }
 
 // Tx runs fn in one database transaction; every Store call made with the ctx it passes joins it.
@@ -56,7 +58,7 @@ type Identities interface {
 	// Disable marks the subject disabled. ErrNotFound when absent.
 	Disable(ctx context.Context, subjectID string, at time.Time) error
 	// Delete removes the subject and everything stored below it: external links, sessions,
-	// password. Deleting an absent subject is not an error.
+	// password, OAuth grants and their tokens. Deleting an absent subject is not an error.
 	Delete(ctx context.Context, subjectID string) error
 }
 
@@ -113,6 +115,88 @@ type Passwords interface {
 	Replace(ctx context.Context, subjectID, oldPHC, newPHC string) (bool, error)
 	// Delete removes the hash; a missing one is not an error.
 	Delete(ctx context.Context, subjectID string) error
+}
+
+// GrantRow is an assistant's grant: what a person allowed one OAuth client to do, until revoked.
+type GrantRow struct {
+	ID            string
+	SubjectID     string
+	ClientID      string
+	Resource      string
+	Scopes        []string
+	CreatedAt     time.Time
+	LastUsedAt    time.Time // set at creation and at every refresh
+	RevokedAt     time.Time // zero while live
+	RevokedReason string
+}
+
+// Revoked reports whether the grant is revoked.
+func (g GrantRow) Revoked() bool { return !g.RevokedAt.IsZero() }
+
+// TokenRow is an OAuth access or refresh token. Hash is SHA-256 of the token.
+type TokenRow struct {
+	Hash      []byte
+	GrantID   string
+	ExpiresAt time.Time
+}
+
+// RotationRow is what a refresh writes.
+type RotationRow struct {
+	// ClientID and Resource must equal the grant's, or nothing is written (RotateMismatch).
+	ClientID string
+	Resource string
+	// Access and Refresh are the new pair; their GrantID is the grant's.
+	Access  TokenRow
+	Refresh TokenRow
+	// Sealed is the new pair's answer, encrypted under a key only the old refresh token gives.
+	// It is kept on the old refresh token's row for a retry within the grace window.
+	Sealed []byte
+	At     time.Time
+}
+
+// RotateOutcome is what Rotate found.
+type RotateOutcome int
+
+// Rotate outcomes.
+const (
+	// RotateNotFound: no live refresh token with that hash, or its grant is revoked.
+	RotateNotFound RotateOutcome = iota
+	// RotateRotated: the token was unused; it is now used and the new pair is stored.
+	RotateRotated
+	// RotateReused: the token was used before, at UsedAt; Sealed is the answer stored then.
+	RotateReused
+	// RotateMismatch: the client or resource differs from the grant's; nothing was written.
+	RotateMismatch
+)
+
+// RotateResult reports a Rotate. Grant is set for every outcome but RotateNotFound.
+type RotateResult struct {
+	Outcome RotateOutcome
+	Grant   GrantRow
+	UsedAt  time.Time
+	Sealed  []byte
+}
+
+// OAuthGrants holds assistants' grants and their tokens.
+type OAuthGrants interface {
+	// Create stores a grant with its first token pair. ErrExists when an id or hash is taken;
+	// ErrNotFound when the subject does not exist.
+	Create(ctx context.Context, g GrantRow, access, refresh TokenRow) error
+	// ByAccessHash returns an unexpired access token and its grant, revoked or not; nil, nil, nil
+	// when absent or expired.
+	ByAccessHash(ctx context.Context, hash []byte) (*TokenRow, *GrantRow, error)
+	// Rotate uses a refresh token, atomically: it marks the old one used, stores the new pair and
+	// the sealed answer, and sets the grant's LastUsedAt, all at once. Two concurrent Rotates of
+	// one hash never both get RotateRotated, and the loser sees the winner's Sealed. An expired
+	// refresh token, or one whose grant is revoked, is RotateNotFound.
+	Rotate(ctx context.Context, oldRefreshHash []byte, next RotationRow) (RotateResult, error)
+	// Revoke revokes the subject's grant with that id and reports whether a live one existed. An
+	// id alone never revokes: another subject's grant id revokes nothing.
+	Revoke(ctx context.Context, subjectID, grantID, reason string, at time.Time) (bool, error)
+	// RevokeAllFor revokes every live grant of the subject and returns how many.
+	RevokeAllFor(ctx context.Context, subjectID, reason string, at time.Time) (int, error)
+	// ListFor returns the subject's live grants, in any order.
+	ListFor(ctx context.Context, subjectID string) ([]GrantRow, error)
 }
 
 // Ephemeral is short-lived state with a TTL: pending requests, link codes, nonces, attempt

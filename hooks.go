@@ -131,6 +131,10 @@ const (
 	EventFallbackAccepted   EventType = "fallback_accepted"
 	EventLegacyExchanged    EventType = "legacy_exchanged"
 	EventAssistantRefused   EventType = "assistant_refused"
+	EventGrantCreated       EventType = "grant_created"
+	EventGrantRevoked       EventType = "grant_revoked"
+	EventCodeReused         EventType = "code_reused"    // the grant the code produced is revoked
+	EventRefreshReused      EventType = "refresh_reused" // outside the grace window: grant revoked
 )
 
 // Event is an audit record. It never carries a secret.
@@ -143,6 +147,8 @@ type Event struct {
 	Purpose   Purpose
 	Email     string // normalised; present on link events
 	IP        string
+	GrantID   string
+	ClientID  string
 	Err       error
 }
 

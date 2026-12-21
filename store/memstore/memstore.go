@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/binary"
 	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -29,6 +30,8 @@ func New(now func() time.Time) store.Store {
 		passwords: map[string]string{},
 		ephemeral: map[string]entry{},
 		windows:   map[string]window{},
+		grants:    map[string]store.GrantRow{},
+		otokens:   map[string]otoken{},
 	}
 	return store.Store{
 		Tx:         (*txs)(m),
@@ -37,6 +40,8 @@ func New(now func() time.Time) store.Store {
 		Passwords:  (*passwords)(m),
 		Ephemeral:  (*ephemeral)(m),
 		Limiter:    (*limiter)(m),
+
+		OAuthGrants: (*grants)(m),
 	}
 }
 
@@ -61,6 +66,16 @@ type mem struct {
 	passwords map[string]string
 	ephemeral map[string]entry
 	windows   map[string]window
+	grants    map[string]store.GrantRow
+	otokens   map[string]otoken // by string(hash)
+}
+
+// otoken is an OAuth token row: access or refresh.
+type otoken struct {
+	row     store.TokenRow
+	refresh bool
+	usedAt  time.Time
+	sealed  []byte
 }
 
 // A transaction is an undo log: every write made with its ctx records how to reverse itself, and
@@ -98,8 +113,10 @@ func (m *mem) snapshot(ctx context.Context) {
 	}
 	subjects, byEmail, external := maps.Clone(m.subjects), maps.Clone(m.byEmail), maps.Clone(m.external)
 	sessions, passwords := maps.Clone(m.sessions), maps.Clone(m.passwords)
+	grants, otokens := maps.Clone(m.grants), maps.Clone(m.otokens)
 	log.undo = append(log.undo, func() {
 		m.subjects, m.byEmail, m.external, m.sessions, m.passwords = subjects, byEmail, external, sessions, passwords
+		m.grants, m.otokens = grants, otokens
 	})
 }
 
@@ -236,6 +253,16 @@ func (m *identities) Delete(ctx context.Context, id string) error {
 		}
 	}
 	delete(m.passwords, id)
+	for gid, g := range m.grants {
+		if g.SubjectID == id {
+			delete(m.grants, gid)
+		}
+	}
+	for k, t := range m.otokens {
+		if _, ok := m.grants[t.row.GrantID]; !ok {
+			delete(m.otokens, k)
+		}
+	}
 	return nil
 }
 
@@ -435,4 +462,123 @@ func (m *limiter) Allow(_ context.Context, key string, r store.Rule) (bool, time
 	w.count++
 	m.windows[key] = w
 	return true, 0, nil
+}
+
+type grants mem
+
+func (m *grants) lock(ctx context.Context) func() {
+	m.mu.Lock()
+	(*mem)(m).snapshot(ctx)
+	return m.mu.Unlock
+}
+
+func cloneGrant(g store.GrantRow) *store.GrantRow {
+	g.Scopes = slices.Clone(g.Scopes)
+	return &g
+}
+
+func cloneToken(t store.TokenRow) store.TokenRow {
+	t.Hash = bytes.Clone(t.Hash)
+	return t
+}
+
+func (m *grants) Create(ctx context.Context, g store.GrantRow, access, refresh store.TokenRow) error {
+	defer m.lock(ctx)()
+	if _, ok := m.subjects[g.SubjectID]; !ok {
+		return store.ErrNotFound
+	}
+	_, a := m.otokens[string(access.Hash)]
+	_, r := m.otokens[string(refresh.Hash)]
+	if _, ok := m.grants[g.ID]; ok || g.ID == "" || a || r || bytes.Equal(access.Hash, refresh.Hash) {
+		return store.ErrExists
+	}
+	m.grants[g.ID] = *cloneGrant(g)
+	m.otokens[string(access.Hash)] = otoken{row: cloneToken(access)}
+	m.otokens[string(refresh.Hash)] = otoken{row: cloneToken(refresh), refresh: true}
+	return nil
+}
+
+func (m *grants) ByAccessHash(_ context.Context, h []byte) (*store.TokenRow, *store.GrantRow, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	t, ok := m.otokens[string(h)]
+	if !ok || t.refresh || !m.now().Before(t.row.ExpiresAt) {
+		return nil, nil, nil
+	}
+	g, ok := m.grants[t.row.GrantID]
+	if !ok {
+		return nil, nil, nil
+	}
+	row := cloneToken(t.row)
+	return &row, cloneGrant(g), nil
+}
+
+func (m *grants) Rotate(ctx context.Context, old []byte, next store.RotationRow) (store.RotateResult, error) {
+	defer m.lock(ctx)()
+	t, ok := m.otokens[string(old)]
+	if !ok || !t.refresh || !m.now().Before(t.row.ExpiresAt) {
+		return store.RotateResult{Outcome: store.RotateNotFound}, nil
+	}
+	g, ok := m.grants[t.row.GrantID]
+	if !ok || g.Revoked() {
+		return store.RotateResult{Outcome: store.RotateNotFound}, nil
+	}
+	res := store.RotateResult{Grant: *cloneGrant(g)}
+	switch {
+	case g.ClientID != next.ClientID || g.Resource != next.Resource:
+		res.Outcome = store.RotateMismatch
+	case !t.usedAt.IsZero():
+		res.Outcome, res.UsedAt, res.Sealed = store.RotateReused, t.usedAt, bytes.Clone(t.sealed)
+	default:
+		if _, ok := m.otokens[string(next.Access.Hash)]; ok {
+			return store.RotateResult{}, store.ErrExists
+		}
+		if _, ok := m.otokens[string(next.Refresh.Hash)]; ok {
+			return store.RotateResult{}, store.ErrExists
+		}
+		t.usedAt, t.sealed = next.At, bytes.Clone(next.Sealed)
+		m.otokens[string(old)] = t
+		m.otokens[string(next.Access.Hash)] = otoken{row: cloneToken(next.Access)}
+		m.otokens[string(next.Refresh.Hash)] = otoken{row: cloneToken(next.Refresh), refresh: true}
+		g.LastUsedAt = next.At
+		m.grants[g.ID] = g
+		res.Outcome, res.Grant.LastUsedAt = store.RotateRotated, next.At
+	}
+	return res, nil
+}
+
+func (m *grants) Revoke(ctx context.Context, subjectID, grantID, reason string, at time.Time) (bool, error) {
+	defer m.lock(ctx)()
+	g, ok := m.grants[grantID]
+	if !ok || g.SubjectID != subjectID || g.Revoked() {
+		return false, nil
+	}
+	g.RevokedAt, g.RevokedReason = at, reason
+	m.grants[grantID] = g
+	return true, nil
+}
+
+func (m *grants) RevokeAllFor(ctx context.Context, subjectID, reason string, at time.Time) (int, error) {
+	defer m.lock(ctx)()
+	n := 0
+	for id, g := range m.grants {
+		if g.SubjectID == subjectID && !g.Revoked() {
+			g.RevokedAt, g.RevokedReason = at, reason
+			m.grants[id] = g
+			n++
+		}
+	}
+	return n, nil
+}
+
+func (m *grants) ListFor(_ context.Context, subjectID string) ([]store.GrantRow, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []store.GrantRow
+	for _, g := range m.grants {
+		if g.SubjectID == subjectID && !g.Revoked() {
+			out = append(out, *cloneGrant(g))
+		}
+	}
+	return out, nil
 }
