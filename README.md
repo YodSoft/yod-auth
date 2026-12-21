@@ -1,0 +1,26 @@
+# yod-auth
+
+Embeddable authentication for Go services that speak ConnectRPC, with Flutter (and later
+TypeScript) clients. You run it inside your own backend, on your own database. There is no hosted
+service and no per-user fee.
+
+> **Status: design phase.** Nothing is implemented yet. The design is in
+> [`docs/DESIGN.md`](docs/DESIGN.md).
+
+## Planned
+
+- E-mail sign-in links that survive corporate mail scanners.
+- Opaque server-side sessions: HttpOnly cookies for browsers, bearer tokens for native apps.
+- Passwords with Argon2id, including import of bcrypt hashes.
+- Sign in with Google and Apple from native SDKs, verified server-side.
+- An OAuth 2.1 authorization server for MCP clients, with the guard for the MCP endpoint.
+- A reference PostgreSQL store, and a conformance suite for your own.
+- Passkeys, after v0.
+
+## Not planned
+
+Authorization, multi-tenancy, hosted login pages, SAML. Those stay in your product.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).
