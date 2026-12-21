@@ -288,4 +288,42 @@ extension type AuthServiceClient (connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// GetIDTokenNonce returns a single-use nonce to put in a Google or Apple sign-in request. Apple
+  /// takes its SHA-256, hex-encoded; Google takes it as is.
+  Future<yodauthv1auth.GetIDTokenNonceResponse> getIDTokenNonce(
+    yodauthv1auth.GetIDTokenNonceRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.AuthService.getIDTokenNonce,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// SignInWithIDToken signs in with an ID token from Google or Apple. Called by a signed-in
+  /// caller with a recent sign-in, it links the provider to the caller instead.
+  Future<yodauthv1auth.SignInWithIDTokenResponse> signInWithIDToken(
+    yodauthv1auth.SignInWithIDTokenRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.AuthService.signInWithIDToken,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }

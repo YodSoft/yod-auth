@@ -234,4 +234,53 @@ void main() {
     expect(decided!.scopes, ['read']);
     expect((await auth.listGrants()).single.id, 'g1');
   });
+
+  test('ID-token sign-in stores the token', () async {
+    SignInWithIDTokenRequest? sent;
+    final store = MemorySessionStore();
+    final transport =
+        FakeTransportBuilder()
+            .unary(
+              specs.AuthService.getIDTokenNonce,
+              (req, ctx) => GetIDTokenNonceResponse(nonce: 'n1'),
+            )
+            .unary(specs.AuthService.signInWithIDToken, (req, ctx) {
+              sent = req;
+              if (req.idToken == 'unvouched') {
+                throw failure(
+                  Code.failedPrecondition,
+                  Failure_Reason.REASON_EMAIL_PROOF_REQUIRED,
+                );
+              }
+              return SignInWithIDTokenResponse(token: 'exs_t', created: true);
+            })
+            .build();
+    final auth = YodAuth(transport, store);
+    final nonce = await auth.idTokenNonce();
+    expect(nonce, 'n1');
+    final res = await auth.signInWithIdToken(
+      IDTokenProvider.ID_TOKEN_PROVIDER_APPLE,
+      idToken: 'tok',
+      nonce: nonce,
+      authorizationCode: 'c1',
+    );
+    expect(res.created, isTrue);
+    expect(await store.read(), 'exs_t');
+    expect(sent!.authorizationCode, 'c1');
+    await expectLater(
+      auth.signInWithIdToken(
+        IDTokenProvider.ID_TOKEN_PROVIDER_GOOGLE,
+        idToken: 'unvouched',
+        nonce: nonce,
+      ),
+      throwsA(predicate(YodAuth.isEmailProofRequired)),
+    );
+  });
+
+  test('appleNonce is the SHA-256 hex the server expects', () {
+    expect(
+      YodAuth.appleNonce('abc'),
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    );
+  });
 }

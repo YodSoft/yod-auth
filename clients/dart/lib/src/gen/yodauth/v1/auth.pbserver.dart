@@ -51,6 +51,10 @@ abstract class AuthServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $2.ListGrantsRequest request);
   $async.Future<$2.RevokeGrantResponse> revokeGrant(
       $pb.ServerContext ctx, $2.RevokeGrantRequest request);
+  $async.Future<$2.GetIDTokenNonceResponse> getIDTokenNonce(
+      $pb.ServerContext ctx, $2.GetIDTokenNonceRequest request);
+  $async.Future<$2.SignInWithIDTokenResponse> signInWithIDToken(
+      $pb.ServerContext ctx, $2.SignInWithIDTokenRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -84,6 +88,10 @@ abstract class AuthServiceBase extends $pb.GeneratedService {
         return $2.ListGrantsRequest();
       case 'RevokeGrant':
         return $2.RevokeGrantRequest();
+      case 'GetIDTokenNonce':
+        return $2.GetIDTokenNonceRequest();
+      case 'SignInWithIDToken':
+        return $2.SignInWithIDTokenRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -123,6 +131,10 @@ abstract class AuthServiceBase extends $pb.GeneratedService {
         return listGrants(ctx, request as $2.ListGrantsRequest);
       case 'RevokeGrant':
         return revokeGrant(ctx, request as $2.RevokeGrantRequest);
+      case 'GetIDTokenNonce':
+        return getIDTokenNonce(ctx, request as $2.GetIDTokenNonceRequest);
+      case 'SignInWithIDToken':
+        return signInWithIDToken(ctx, request as $2.SignInWithIDTokenRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

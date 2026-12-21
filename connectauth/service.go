@@ -12,6 +12,7 @@ import (
 
 	yodauth "github.com/YodSoft/yod-auth"
 	"github.com/YodSoft/yod-auth/emaillink"
+	"github.com/YodSoft/yod-auth/idtoken"
 	yodauthv1 "github.com/YodSoft/yod-auth/proto/yodauth/v1"
 	"github.com/YodSoft/yod-auth/session"
 	"github.com/YodSoft/yod-auth/store"
@@ -340,6 +341,61 @@ func ts(t time.Time) *timestamppb.Timestamp {
 		return nil
 	}
 	return timestamppb.New(t)
+}
+
+var providers = map[yodauthv1.IDTokenProvider]idtoken.Provider{
+	yodauthv1.IDTokenProvider_ID_TOKEN_PROVIDER_GOOGLE: idtoken.Google,
+	yodauthv1.IDTokenProvider_ID_TOKEN_PROVIDER_APPLE:  idtoken.Apple,
+}
+
+func (a *authService) requireIDToken() error {
+	if a.s.idt == nil {
+		return connect.NewError(connect.CodeUnimplemented, errors.New("ID-token sign-in is not configured"))
+	}
+	return nil
+}
+
+func (a *authService) GetIDTokenNonce(ctx context.Context, _ *connect.Request[yodauthv1.GetIDTokenNonceRequest]) (*connect.Response[yodauthv1.GetIDTokenNonceResponse], error) {
+	if err := a.requireIDToken(); err != nil {
+		return nil, err
+	}
+	ip, _ := clientIP(ctx)
+	n, exp, err := a.s.idt.Nonce(ctx, ip)
+	if err != nil {
+		return nil, toConnect(err)
+	}
+	return connect.NewResponse(&yodauthv1.GetIDTokenNonceResponse{Nonce: n, ExpiresAt: ts(exp)}), nil
+}
+
+func (a *authService) SignInWithIDToken(ctx context.Context, req *connect.Request[yodauthv1.SignInWithIDTokenRequest]) (*connect.Response[yodauthv1.SignInWithIDTokenResponse], error) {
+	if err := a.requireIDToken(); err != nil {
+		return nil, err
+	}
+	prov, ok := providers[req.Msg.GetProvider()]
+	if !ok {
+		return nil, toConnect(yodauth.Invalid("unknown provider"))
+	}
+	ip, _ := clientIP(ctx)
+	sr := idtoken.SignInRequest{
+		Provider: prov, IDToken: req.Msg.GetIdToken(), Nonce: req.Msg.GetNonce(),
+		AuthorizationCode: req.Msg.GetAuthorizationCode(), AppleState: req.Msg.GetAppleState(),
+		IP: ip, UserAgent: req.Header().Get("User-Agent"), Transport: transportOf(req.Header()),
+	}
+	// Only a person's own session may link a provider; the interceptor already refused assistants.
+	if p, ok := yodauth.PrincipalFrom(ctx); ok && p.Kind == yodauth.KindSession {
+		sr.Caller = &p
+	}
+	res, err := a.s.idt.SignIn(ctx, sr)
+	if err != nil {
+		return nil, toConnect(err)
+	}
+	out := &yodauthv1.SignInWithIDTokenResponse{
+		Subject: subjectToProto(res.Subject), Created: res.Created, Linked: res.Linked,
+		Session: a.sessionToProto(res.Issued.Row, res.Issued.Row.ID),
+	}
+	resp := connect.NewResponse(out)
+	out.Token = a.deliver(&res.Issued, resp.Header())
+	return resp, nil
 }
 
 func (a *authService) sessionToProto(r store.SessionRow, current string) *yodauthv1.Session {

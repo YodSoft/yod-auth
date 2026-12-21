@@ -18,6 +18,21 @@ import 'dart:typed_data' as $typed_data;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pbjson.dart'
     as $0;
 
+@$core.Deprecated('Use iDTokenProviderDescriptor instead')
+const IDTokenProvider$json = {
+  '1': 'IDTokenProvider',
+  '2': [
+    {'1': 'ID_TOKEN_PROVIDER_UNSPECIFIED', '2': 0},
+    {'1': 'ID_TOKEN_PROVIDER_GOOGLE', '2': 1},
+    {'1': 'ID_TOKEN_PROVIDER_APPLE', '2': 2},
+  ],
+};
+
+/// Descriptor for `IDTokenProvider`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List iDTokenProviderDescriptor = $convert.base64Decode(
+    'Cg9JRFRva2VuUHJvdmlkZXISIQodSURfVE9LRU5fUFJPVklERVJfVU5TUEVDSUZJRUQQABIcCh'
+    'hJRF9UT0tFTl9QUk9WSURFUl9HT09HTEUQARIbChdJRF9UT0tFTl9QUk9WSURFUl9BUFBMRRAC');
+
 @$core.Deprecated('Use linkPurposeDescriptor instead')
 const LinkPurpose$json = {
   '1': 'LinkPurpose',
@@ -626,6 +641,101 @@ const RevokeGrantResponse$json = {
 final $typed_data.Uint8List revokeGrantResponseDescriptor =
     $convert.base64Decode('ChNSZXZva2VHcmFudFJlc3BvbnNl');
 
+@$core.Deprecated('Use getIDTokenNonceRequestDescriptor instead')
+const GetIDTokenNonceRequest$json = {
+  '1': 'GetIDTokenNonceRequest',
+};
+
+/// Descriptor for `GetIDTokenNonceRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getIDTokenNonceRequestDescriptor =
+    $convert.base64Decode('ChZHZXRJRFRva2VuTm9uY2VSZXF1ZXN0');
+
+@$core.Deprecated('Use getIDTokenNonceResponseDescriptor instead')
+const GetIDTokenNonceResponse$json = {
+  '1': 'GetIDTokenNonceResponse',
+  '2': [
+    {'1': 'nonce', '3': 1, '4': 1, '5': 9, '10': 'nonce'},
+    {
+      '1': 'expires_at',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'expiresAt'
+    },
+  ],
+};
+
+/// Descriptor for `GetIDTokenNonceResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getIDTokenNonceResponseDescriptor = $convert.base64Decode(
+    'ChdHZXRJRFRva2VuTm9uY2VSZXNwb25zZRIUCgVub25jZRgBIAEoCVIFbm9uY2USOQoKZXhwaX'
+    'Jlc19hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCWV4cGlyZXNBdA==');
+
+@$core.Deprecated('Use signInWithIDTokenRequestDescriptor instead')
+const SignInWithIDTokenRequest$json = {
+  '1': 'SignInWithIDTokenRequest',
+  '2': [
+    {
+      '1': 'provider',
+      '3': 1,
+      '4': 1,
+      '5': 14,
+      '6': '.yodauth.v1.IDTokenProvider',
+      '10': 'provider'
+    },
+    {'1': 'id_token', '3': 2, '4': 1, '5': 9, '10': 'idToken'},
+    {'1': 'nonce', '3': 3, '4': 1, '5': 9, '10': 'nonce'},
+    {
+      '1': 'authorization_code',
+      '3': 4,
+      '4': 1,
+      '5': 9,
+      '10': 'authorizationCode'
+    },
+    {'1': 'apple_state', '3': 5, '4': 1, '5': 9, '10': 'appleState'},
+  ],
+};
+
+/// Descriptor for `SignInWithIDTokenRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List signInWithIDTokenRequestDescriptor = $convert.base64Decode(
+    'ChhTaWduSW5XaXRoSURUb2tlblJlcXVlc3QSNwoIcHJvdmlkZXIYASABKA4yGy55b2RhdXRoLn'
+    'YxLklEVG9rZW5Qcm92aWRlclIIcHJvdmlkZXISGQoIaWRfdG9rZW4YAiABKAlSB2lkVG9rZW4S'
+    'FAoFbm9uY2UYAyABKAlSBW5vbmNlEi0KEmF1dGhvcml6YXRpb25fY29kZRgEIAEoCVIRYXV0aG'
+    '9yaXphdGlvbkNvZGUSHwoLYXBwbGVfc3RhdGUYBSABKAlSCmFwcGxlU3RhdGU=');
+
+@$core.Deprecated('Use signInWithIDTokenResponseDescriptor instead')
+const SignInWithIDTokenResponse$json = {
+  '1': 'SignInWithIDTokenResponse',
+  '2': [
+    {
+      '1': 'subject',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.yodauth.v1.Subject',
+      '10': 'subject'
+    },
+    {'1': 'created', '3': 2, '4': 1, '5': 8, '10': 'created'},
+    {'1': 'linked', '3': 3, '4': 1, '5': 8, '10': 'linked'},
+    {
+      '1': 'session',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.yodauth.v1.Session',
+      '10': 'session'
+    },
+    {'1': 'token', '3': 5, '4': 1, '5': 9, '10': 'token'},
+  ],
+};
+
+/// Descriptor for `SignInWithIDTokenResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List signInWithIDTokenResponseDescriptor = $convert.base64Decode(
+    'ChlTaWduSW5XaXRoSURUb2tlblJlc3BvbnNlEi0KB3N1YmplY3QYASABKAsyEy55b2RhdXRoLn'
+    'YxLlN1YmplY3RSB3N1YmplY3QSGAoHY3JlYXRlZBgCIAEoCFIHY3JlYXRlZBIWCgZsaW5rZWQY'
+    'AyABKAhSBmxpbmtlZBItCgdzZXNzaW9uGAQgASgLMhMueW9kYXV0aC52MS5TZXNzaW9uUgdzZX'
+    'NzaW9uEhQKBXRva2VuGAUgASgJUgV0b2tlbg==');
+
 @$core.Deprecated('Use failureDescriptor instead')
 const Failure$json = {
   '1': 'Failure',
@@ -669,6 +779,7 @@ const Failure_Reason$json = {
     {'1': 'REASON_ASSISTANT_REFUSED', '2': 12},
     {'1': 'REASON_UNAVAILABLE', '2': 13},
     {'1': 'REASON_REQUEST_GONE', '2': 14},
+    {'1': 'REASON_EMAIL_PROOF_REQUIRED', '2': 15},
   ],
 };
 
@@ -676,14 +787,14 @@ const Failure_Reason$json = {
 final $typed_data.Uint8List failureDescriptor = $convert.base64Decode(
     'CgdGYWlsdXJlEjIKBnJlYXNvbhgBIAEoDjIaLnlvZGF1dGgudjEuRmFpbHVyZS5SZWFzb25SBn'
     'JlYXNvbhI6CgtyZXRyeV9hZnRlchgCIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvblIK'
-    'cmV0cnlBZnRlciKEAwoGUmVhc29uEhYKElJFQVNPTl9VTlNQRUNJRklFRBAAEhoKFlJFQVNPTl'
+    'cmV0cnlBZnRlciKlAwoGUmVhc29uEhYKElJFQVNPTl9VTlNQRUNJRklFRBAAEhoKFlJFQVNPTl'
     '9VTkFVVEhFTlRJQ0FURUQQARIgChxSRUFTT05fQU1CSUdVT1VTX0NSRURFTlRJQUxTEAISFAoQ'
     'UkVBU09OX0xJTktfR09ORRADEhcKE1JFQVNPTl9OT1RfQURNSVRURUQQBBITCg9SRUFTT05fRE'
     'lTQUJMRUQQBRIXChNSRUFTT05fUkFURV9MSU1JVEVEEAYSGAoUUkVBU09OX0lOVkFMSURfRU1B'
     'SUwQBxIbChdSRUFTT05fSU5WQUxJRF9BUkdVTUVOVBAIEhEKDVJFQVNPTl9FWElTVFMQCRIUCh'
     'BSRUFTT05fTk9UX0ZPVU5EEAoSGAoUUkVBU09OX1NUQUxFX1NJR05fSU4QCxIcChhSRUFTT05f'
     'QVNTSVNUQU5UX1JFRlVTRUQQDBIWChJSRUFTT05fVU5BVkFJTEFCTEUQDRIXChNSRUFTT05fUk'
-    'VRVUVTVF9HT05FEA4=');
+    'VRVUVTVF9HT05FEA4SHwobUkVBU09OX0VNQUlMX1BST09GX1JFUVVJUkVEEA8=');
 
 const $core.Map<$core.String, $core.dynamic> AuthServiceBase$json = {
   '1': 'AuthService',
@@ -763,6 +874,16 @@ const $core.Map<$core.String, $core.dynamic> AuthServiceBase$json = {
       '2': '.yodauth.v1.RevokeGrantRequest',
       '3': '.yodauth.v1.RevokeGrantResponse'
     },
+    {
+      '1': 'GetIDTokenNonce',
+      '2': '.yodauth.v1.GetIDTokenNonceRequest',
+      '3': '.yodauth.v1.GetIDTokenNonceResponse'
+    },
+    {
+      '1': 'SignInWithIDToken',
+      '2': '.yodauth.v1.SignInWithIDTokenRequest',
+      '3': '.yodauth.v1.SignInWithIDTokenResponse'
+    },
   ],
 };
 
@@ -804,6 +925,10 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.yodauth.v1.Grant': Grant$json,
   '.yodauth.v1.RevokeGrantRequest': RevokeGrantRequest$json,
   '.yodauth.v1.RevokeGrantResponse': RevokeGrantResponse$json,
+  '.yodauth.v1.GetIDTokenNonceRequest': GetIDTokenNonceRequest$json,
+  '.yodauth.v1.GetIDTokenNonceResponse': GetIDTokenNonceResponse$json,
+  '.yodauth.v1.SignInWithIDTokenRequest': SignInWithIDTokenRequest$json,
+  '.yodauth.v1.SignInWithIDTokenResponse': SignInWithIDTokenResponse$json,
 };
 
 /// Descriptor for `AuthService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -832,4 +957,7 @@ final $typed_data.Uint8List authServiceDescriptor = $convert.base64Decode(
     'lkZU9BdXRoUmVxdWVzdFJlc3BvbnNlEksKCkxpc3RHcmFudHMSHS55b2RhdXRoLnYxLkxpc3RH'
     'cmFudHNSZXF1ZXN0Gh4ueW9kYXV0aC52MS5MaXN0R3JhbnRzUmVzcG9uc2USTgoLUmV2b2tlR3'
     'JhbnQSHi55b2RhdXRoLnYxLlJldm9rZUdyYW50UmVxdWVzdBofLnlvZGF1dGgudjEuUmV2b2tl'
-    'R3JhbnRSZXNwb25zZQ==');
+    'R3JhbnRSZXNwb25zZRJaCg9HZXRJRFRva2VuTm9uY2USIi55b2RhdXRoLnYxLkdldElEVG9rZW'
+    '5Ob25jZVJlcXVlc3QaIy55b2RhdXRoLnYxLkdldElEVG9rZW5Ob25jZVJlc3BvbnNlEmAKEVNp'
+    'Z25JbldpdGhJRFRva2VuEiQueW9kYXV0aC52MS5TaWduSW5XaXRoSURUb2tlblJlcXVlc3QaJS'
+    '55b2RhdXRoLnYxLlNpZ25JbldpdGhJRFRva2VuUmVzcG9uc2U=');

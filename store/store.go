@@ -28,6 +28,8 @@ type Store struct {
 	Limiter    Limiter
 	// OAuthGrants is needed only with mcpoauth.
 	OAuthGrants OAuthGrants
+	// ExternalTokens is needed only for Sign in with Apple.
+	ExternalTokens ExternalTokens
 }
 
 // Tx runs fn in one database transaction; every Store call made with the ctx it passes joins it.
@@ -58,7 +60,8 @@ type Identities interface {
 	// Disable marks the subject disabled. ErrNotFound when absent.
 	Disable(ctx context.Context, subjectID string, at time.Time) error
 	// Delete removes the subject and everything stored below it: external links, sessions,
-	// password, OAuth grants and their tokens. Deleting an absent subject is not an error.
+	// password, OAuth grants and their tokens, external tokens. Deleting an absent subject is not
+	// an error.
 	Delete(ctx context.Context, subjectID string) error
 }
 
@@ -198,6 +201,19 @@ type OAuthGrants interface {
 	RevokeAllFor(ctx context.Context, subjectID, reason string, at time.Time) (int, error)
 	// ListFor returns the subject's live grants, in any order.
 	ListFor(ctx context.Context, subjectID string) ([]GrantRow, error)
+}
+
+// ExternalTokens holds provider tokens the library must keep, such as Apple's refresh token, which
+// revoking the person's Apple sign-in on account deletion needs. Values arrive sealed with the
+// product's key; the store never sees them in the clear.
+type ExternalTokens interface {
+	// Put sets the subject's token for the issuer, replacing any. ErrNotFound when the subject
+	// does not exist.
+	Put(ctx context.Context, subjectID, issuer string, sealed []byte) error
+	// Get returns nil, nil when there is none.
+	Get(ctx context.Context, subjectID, issuer string) ([]byte, error)
+	// Delete removes it; a missing one is not an error.
+	Delete(ctx context.Context, subjectID, issuer string) error
 }
 
 // Ephemeral is short-lived state with a TTL: pending requests, link codes, nonces, attempt

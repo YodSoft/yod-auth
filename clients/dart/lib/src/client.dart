@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:connectrpc/connect.dart';
+import 'package:crypto/crypto.dart';
 
 import 'failure.dart';
 import 'gen/yodauth/v1/auth.connect.client.dart';
@@ -6,7 +9,7 @@ import 'gen/yodauth/v1/auth.pb.dart';
 import 'link.dart';
 import 'session_store.dart';
 
-/// Signs people in by e-mail link or short code and manages their sessions.
+/// Signs people in by e-mail link, short code, Google or Apple, and manages their sessions.
 ///
 /// Build the transport with [yodAuthHttpClient] and [bearerInterceptor] over the same
 /// [SessionStore]:
@@ -143,6 +146,48 @@ final class YodAuth {
   Future<void> revokeGrant(String grantId) async {
     await client.revokeGrant(RevokeGrantRequest(grantId: grantId));
   }
+
+  /// A single-use nonce for one Google or Apple sign-in. Give Google's SDK the nonce as is and
+  /// Apple's [appleNonce] of it, then pass the same raw nonce to [signInWithIdToken].
+  Future<String> idTokenNonce() async =>
+      (await client.getIDTokenNonce(GetIDTokenNonceRequest())).nonce;
+
+  /// What Apple's SDK takes for the raw [nonce]: its SHA-256, hex-encoded. The server applies the
+  /// same before comparing.
+  static String appleNonce(String nonce) =>
+      sha256.convert(utf8.encode(nonce)).toString();
+
+  /// Signs in with an ID token from Google or Apple. Pass Apple's [authorizationCode] too, so the
+  /// account's deletion can revoke the Apple sign-in. On the web, Apple's flow returns to the
+  /// product's page with a state instead of a token: pass [appleState] and no [idToken].
+  ///
+  /// Signed in with a recent sign-in, this links the provider to the current account instead.
+  /// An address the provider does not vouch for, on an existing account, fails with
+  /// [Failure_Reason.REASON_EMAIL_PROOF_REQUIRED]: sign in by e-mail link and call this again.
+  Future<SignInWithIDTokenResponse> signInWithIdToken(
+    IDTokenProvider provider, {
+    required String nonce,
+    String idToken = '',
+    String authorizationCode = '',
+    String appleState = '',
+  }) async {
+    final res = await client.signInWithIDToken(
+      SignInWithIDTokenRequest(
+        provider: provider,
+        idToken: idToken,
+        nonce: nonce,
+        authorizationCode: authorizationCode,
+        appleState: appleState,
+      ),
+    );
+    if (res.token.isNotEmpty) await store.write(res.token);
+    return res;
+  }
+
+  /// Whether an error means the person must prove the address by e-mail link before the
+  /// provider can be linked.
+  static bool isEmailProofRequired(Object error) =>
+      reasonOf(error) == Failure_Reason.REASON_EMAIL_PROOF_REQUIRED;
 
   /// Whether an error means the person must sign in again.
   static bool isSignedOut(Object error) =>

@@ -39,6 +39,7 @@ func Run(t *testing.T, f Factory) {
 	t.Run("Ephemeral", func(t *testing.T) { Ephemeral(t, f) })
 	t.Run("Limiter", func(t *testing.T) { Limiter(t, f) })
 	t.Run("OAuthGrants", func(t *testing.T) { OAuthGrants(t, f) })
+	t.Run("ExternalTokens", func(t *testing.T) { ExternalTokens(t, f) })
 }
 
 func setup(t *testing.T, f Factory) (store.Store, *Clock) {

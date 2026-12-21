@@ -9,10 +9,10 @@ environment:
 
 dependencies:
   connectrpc: ^2.0.1
+  crypto: ^3.0.8
   fixnum: ^1.1.1
   protobuf: ^6.0.0
 
 dev_dependencies:
-  crypto: ^3.0.8
   lints: ^6.0.0
   test: ^1.25.0

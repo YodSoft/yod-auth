@@ -296,3 +296,42 @@ func OAuthGrants(t *testing.T, f Factory) {
 		}
 	})
 }
+
+// ExternalTokens checks the store of providers' tokens. Run skips it for a store without
+// ExternalTokens.
+func ExternalTokens(t *testing.T, f Factory) {
+	ctx := context.Background()
+	const apple = "https://appleid.apple.com"
+	t.Run("PutGetDelete", func(t *testing.T) {
+		s, c := setup(t, f)
+		if s.ExternalTokens == nil {
+			t.Skip("store has no ExternalTokens")
+		}
+		newSubject(t, s, "id-1", "ana@example.com", c.Now())
+		newSubject(t, s, "id-2", "bob@example.com", c.Now())
+		if got, err := s.ExternalTokens.Get(ctx, "id-1", apple); err != nil || got != nil {
+			t.Fatalf("absent: %q %v", got, err)
+		}
+		must(t, s.ExternalTokens.Put(ctx, "id-1", apple, []byte("one")))
+		must(t, s.ExternalTokens.Put(ctx, "id-1", apple, []byte("two")))
+		must(t, s.ExternalTokens.Put(ctx, "id-2", apple, []byte("bob")))
+		if got, _ := s.ExternalTokens.Get(ctx, "id-1", apple); string(got) != "two" {
+			t.Errorf("Put does not replace: %q", got)
+		}
+		if got, _ := s.ExternalTokens.Get(ctx, "id-1", "https://other.example"); got != nil {
+			t.Error("issuer ignored")
+		}
+		if err := s.ExternalTokens.Put(ctx, "nobody", apple, []byte("x")); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("token for an absent subject: %v", err)
+		}
+		must(t, s.ExternalTokens.Delete(ctx, "id-1", apple))
+		must(t, s.ExternalTokens.Delete(ctx, "id-1", apple))
+		if got, _ := s.ExternalTokens.Get(ctx, "id-1", apple); got != nil {
+			t.Error("deleted token remains")
+		}
+		must(t, s.Identities.Delete(ctx, "id-2"))
+		if got, _ := s.ExternalTokens.Get(ctx, "id-2", apple); got != nil {
+			t.Error("token survived its subject")
+		}
+	})
+}

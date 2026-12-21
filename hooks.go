@@ -33,9 +33,12 @@ type AdmissionRequest struct {
 	Stage   AdmissionStage
 	// Email is normalised. At StageRedeem the person has proven the mailbox.
 	Email string
-	// Issuer and HostedDomain are set for ID-token sign-in.
+	// Issuer and HostedDomain are set for ID-token sign-in. There Email is the token's address,
+	// and EmailVouched tells whether the provider vouches for it today (§10 of the design); when
+	// it does not, nobody has proven the mailbox.
 	Issuer       string
 	HostedDomain string
+	EmailVouched bool
 	// Subject is the existing subject, or nil when signing in would create one.
 	Subject *Subject
 }
@@ -135,6 +138,9 @@ const (
 	EventGrantRevoked       EventType = "grant_revoked"
 	EventCodeReused         EventType = "code_reused"    // the grant the code produced is revoked
 	EventRefreshReused      EventType = "refresh_reused" // outside the grace window: grant revoked
+	EventExternalLinked     EventType = "external_linked"
+	EventAppleTokenFailed   EventType = "apple_token_failed" // no refresh token kept: revocation will not be possible
+	EventAppleRevoked       EventType = "apple_revoked"
 )
 
 // Event is an audit record. It never carries a secret.

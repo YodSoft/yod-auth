@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+- `idtoken`: sign-in with Google and Apple ID tokens from native SDKs and the web, verified
+  server-side with single-use nonces, e-mail linking only where the provider vouches for the
+  address, linking by a signed-in caller, Apple's web `form_post` callback, and Apple token
+  revocation on `DeleteSubject`. `ExternalTokens` in `store`, `memstore`, `pgstore` and
+  `authtest`; `GetIDTokenNonce` and `SignInWithIDToken` on the AuthService and in the Dart client.
 - `mcpoauth`: the OAuth 2.1 authorization server for assistants (MCP clients), with
   protected resource and authorization server metadata, PKCE, resource indicators, a consent
   flow bound to the browser, rotating refresh tokens with a grace window, and the guard for the

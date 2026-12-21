@@ -85,6 +85,23 @@ Future<Mail> mailTo(String to) async {
   }
 }
 
+/// A Google ID token for [email] and [nonce], minted by the server under its test key.
+Future<String> googleToken(String email, String nonce) async {
+  final http = io.HttpClient();
+  try {
+    final req = await http.getUrl(
+      Uri.parse(
+        '$baseUrl/test/google-token',
+      ).replace(queryParameters: {'email': email, 'nonce': nonce}),
+    );
+    final res = await req.close();
+    expect(res.statusCode, 200);
+    return await res.transform(utf8.decoder).join();
+  } finally {
+    http.close();
+  }
+}
+
 Future<Redemption> signIn(YodAuth auth, String email) async {
   await auth.startSignIn(email);
   return auth.redeem((await mailTo(email)).link);
@@ -318,6 +335,53 @@ void main() {
     expect(
       after.headers.value('www-authenticate'),
       contains('resource_metadata'),
+    );
+  });
+
+  test('Google: an unvouched address needs proof, then links', () async {
+    final email = freshEmail();
+    final store = MemorySessionStore();
+    final auth = client(store);
+    final first = await signIn(auth, email);
+
+    final other = client();
+    var nonce = await other.idTokenNonce();
+    await expectLater(
+      other.signInWithIdToken(
+        IDTokenProvider.ID_TOKEN_PROVIDER_GOOGLE,
+        idToken: await googleToken(email, nonce),
+        nonce: nonce,
+      ),
+      throwsA(predicate(YodAuth.isEmailProofRequired)),
+    );
+
+    nonce = await auth.idTokenNonce();
+    final linked = await auth.signInWithIdToken(
+      IDTokenProvider.ID_TOKEN_PROVIDER_GOOGLE,
+      idToken: await googleToken(email, nonce),
+      nonce: nonce,
+    );
+    expect(linked.linked, isTrue);
+    expect(linked.subject.id, first.subject.id);
+
+    nonce = await other.idTokenNonce();
+    final again = await other.signInWithIdToken(
+      IDTokenProvider.ID_TOKEN_PROVIDER_GOOGLE,
+      idToken: await googleToken(email, nonce),
+      nonce: nonce,
+    );
+    expect(again.subject.id, first.subject.id);
+    expect(again.session.method, 'id_token');
+    expect((await other.currentSession())!.subject.id, first.subject.id);
+
+    // The nonce was spent by that sign-in.
+    await expectLater(
+      other.signInWithIdToken(
+        IDTokenProvider.ID_TOKEN_PROVIDER_GOOGLE,
+        idToken: await googleToken(email, nonce),
+        nonce: nonce,
+      ),
+      throwsA(predicate(YodAuth.isSignedOut)),
     );
   });
 
