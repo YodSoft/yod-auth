@@ -1,7 +1,7 @@
 # yod-auth — design
 
-Status: draft, v0. Nothing here is implemented yet. This document is the contract the first
-implementation is built against; change the document in the same change that changes the design.
+Status: v0. Phase 1 (§15) is implemented; the rest is the contract later phases are built
+against; change the document in the same change that changes the design.
 
 ## 1. What this is
 
@@ -57,23 +57,25 @@ Each product runs its own copy inside its own backend process. There is no share
 
 | Package | Holds |
 |---|---|
-| `yodauth` (root) | `Subject`, `Principal`, `Config`, typed errors, `Service` that wires the rest |
+| `yodauth` (root) | `Subject`, `Principal`, typed errors and reasons, the hooks (`Admission`, `Mailer`, `Events`), e-mail normalisation. It imports no other package of the library, so every package can import it |
 | `session` | opaque session tokens: issue, resolve, touch, revoke, list |
 | `emaillink` | one-time links: start, redeem; purposes `sign_in`, `verify_email`, `change_email`, `invite` |
 | `password` | Argon2id hashing (PHC strings), policy, rehash-on-verify, legacy verifiers (bcrypt) |
 | `idtoken` | verify Google and Apple ID tokens from native and web sign-in; link by `(issuer, sub)` |
 | `passkey` | WebAuthn registration and login (later phase, on `go-webauthn`) |
 | `mcpoauth` | OAuth 2.1 authorization server for MCP clients (Claude, ChatGPT, …) |
-| `connectauth` | ConnectRPC interceptor, the `yodauth.v1.AuthService` handler, HTTP routes, cookies |
+| `connectauth` | `Server`, which wires the methods together from one `Config`; the ConnectRPC interceptor, the `yodauth.v1.AuthService` handler, HTTP middleware (CORS, cross-origin protection), cookies |
 | `store` | the storage interfaces (§4) |
 | `store/memstore` | in-memory implementation, for tests and examples |
 | `authtest` | conformance suite every `Store` implementation must pass |
 | `proto/yodauth/v1` | the wire contract; Dart and TypeScript clients are generated from it |
 | `clients/dart` | Flutter package: session handling, link redemption, ID-token sign-in glue |
 
-Dependencies are kept to: the standard library, `golang.org/x/crypto`, `connectrpc.com/connect`,
-`github.com/coreos/go-oidc/v3`, `golang.org/x/oauth2`, and later `github.com/go-webauthn/webauthn`.
-A new dependency needs a reason in the PR.
+Dependencies are kept to: the standard library, `golang.org/x/crypto`, `golang.org/x/text` (NFC
+normalisation of e-mails and passwords), `connectrpc.com/connect`, `google.golang.org/protobuf`
+(generated code), `github.com/coreos/go-oidc/v3`, `golang.org/x/oauth2`, and later
+`github.com/go-webauthn/webauthn`. A new dependency needs a reason in the PR. The module needs
+Go 1.26 or later (`net/http.CrossOriginProtection`, and the current `connect` release).
 
 ## 4. Storage
 
@@ -83,20 +85,23 @@ The library defines narrow interfaces; the product implements them on its own da
 
 ```go
 type Identities interface {
-    Create(ctx, NewSubject) (Subject, error)                // ErrExists on duplicate e-mail/link
+    Create(ctx, NewSubject) (Subject, error)                // ErrExists on duplicate id or e-mail
     ByID(ctx, id string) (*Subject, error)                  // nil, nil when absent
     ByEmail(ctx, normalizedEmail string) (*Subject, error)
     ByExternal(ctx, issuer, sub string) (*Subject, error)
-    LinkExternal(ctx, subjectID, issuer, sub string) error
+    LinkExternal(ctx, subjectID, issuer, sub string) error  // ErrExists if the pair is linked
+    SetEmail(ctx, subjectID, normalizedEmail string, verifiedAt time.Time) error // ErrExists if taken
     SetEmailVerified(ctx, subjectID string, at time.Time) error
-    Disable(ctx, subjectID string, at time.Time) error      // disabled subjects resolve to ErrDisabled
+    Disable(ctx, subjectID string, at time.Time) error
 }
+// Disabled subjects are still returned, with DisabledAt set; the library refuses them
+// (ErrDisabled). Writes on a missing subject return store.ErrNotFound.
 
 type Sessions interface {
     Insert(ctx, SessionRow) error
     ByHash(ctx, hash []byte) (*SessionRow, error)
     Touch(ctx, hash []byte, at time.Time) error
-    Delete(ctx, hash []byte) error
+    Delete(ctx, hash []byte) (bool, error)
     DeleteAllFor(ctx, subjectID string, except []byte) (int, error)
     ListFor(ctx, subjectID string) ([]SessionRow, error)
 }
@@ -125,6 +130,11 @@ type Limiter interface {
 
 `Ephemeral` can be Redis/Dragonfly or a Postgres table; `authtest` includes a concurrent test
 that two `Take` calls for one key never both succeed.
+
+The interfaces are grouped in a `store.Store` struct rather than one interface, so the parts can
+live on different backends (`Ephemeral` and `Limiter` on Redis, the rest on the database).
+`authtest.Run(t, factory)` hands the factory a clock; a store must take TTLs and rate windows from
+it, which is how the suite tests expiry without sleeping.
 
 Hashes stored are SHA-256 of the full token string (prefix included). No column ever holds a
 usable secret.
@@ -167,13 +177,24 @@ A session is a server-side row; the token is a pointer to it.
   platform keystore (`flutter_secure_storage`).
 - A request carrying both is refused (`ErrAmbiguousCredentials`), so a stale cookie can never
   shadow an explicit bearer or the other way round.
+- **Which one a sign-in gets** is decided by the server, not asked of the client: a request with
+  an `Origin` or `Sec-Fetch-Site` header comes from a browser and gets the cookie, with the token
+  left out of the response; anything else gets the token in the response. A browser therefore
+  never sees a token, whatever the page asks for.
+- `SameSite=Lax` means the app and the API must be **same-site** (e.g. `app.example.com` and
+  `api.example.com`); a browser does not send a Lax cookie on a cross-site `fetch`.
+- **The interceptor fails closed.** Every procedure needs a principal except the ones listed as
+  public (`StartEmailLink`, `RedeemEmailLink` and the product's own list). On a public procedure
+  an invalid credential is ignored rather than refused, so a stale cookie never blocks signing in
+  again.
 
 ## 7. E-mail links
 
 The default method. Possession of the mailbox is the factor.
 
 - `Start(email, purpose, continuePath)`:
-  - Normalises the e-mail (trim, lowercase the domain; NFC).
+  - Normalises the e-mail (trim, NFC, lowercase the domain; the local part keeps its case, which
+    RFC 5321 lets a server treat as significant). Only a bare `local@domain` is accepted.
   - Rate limits per e-mail and per IP.
   - Asks `Admission.MaySignIn`.
   - Draws a 32-byte code and stores `hash → {email, purpose, continuePath}` in `Ephemeral` with a
@@ -195,6 +216,20 @@ The default method. Possession of the mailbox is the factor.
     for a new link").
 - Cross-device redemption (requested on a laptop, opened on a phone) is allowed: the session goes
   to the device that redeems.
+- **Mail failures answer like success.** A `Mailer` error is reported in `Events`, never to the
+  caller, for the same no-enumeration reason; a `Mailer` should enqueue rather than send inline,
+  so timing tells nothing either.
+- **Purposes:**
+  - `sign_in` and `invite` resolve or create the subject and issue a session. `invite` is started
+    only by the product's own code (`connectauth.Server.Links()`), never through the API.
+  - `verify_email` needs a signed-in caller and the subject's current address; redemption marks it
+    verified, and fails with `ErrLinkGone` if the address changed meanwhile. It issues no session.
+  - `change_email` needs a signed-in caller. A taken address gets no link and the same answer.
+    Redemption works only for the subject that asked; anyone else consumes the link and gets
+    `ErrLinkGone`, so a forwarded link dies for everyone.
+- `continuePath` must be an absolute path on the app (`/…`); anything a browser could read as
+  another origin (`//host`, `/\host`, a scheme, control characters) is refused, so it can never be
+  an open redirect.
 
 ## 8. Passwords (optional method)
 
@@ -284,7 +319,9 @@ MCP server, so assistants can act for a person with a token the person granted a
 
 ## 11. Wire contract
 
-`proto/yodauth/v1/auth.proto`, service `AuthService`:
+`proto/yodauth/v1/auth.proto`, service `AuthService`. Each phase adds its RPCs; phase 1 ships
+`StartEmailLink`, `RedeemEmailLink`, `GetSession`, `ListSessions`, `RevokeSession` and `SignOut`.
+The full set:
 
 - `StartEmailLink`, `RedeemEmailLink`
 - `GetIDTokenNonce`, `SignInWithIDToken`
@@ -292,8 +329,10 @@ MCP server, so assistants can act for a person with a token the person granted a
 - `GetSession`, `ListSessions`, `RevokeSession`, `SignOut`
 - `GetOAuthRequest`, `DecideOAuthRequest`, `ListGrants`, `RevokeGrant`
 
-Errors are Connect codes plus a typed detail (`yodauth.v1.Failure{reason}`), so clients branch on
-a reason enum and never on a message.
+Errors are Connect codes plus a typed detail (`yodauth.v1.Failure{reason, retry_after}`), so
+clients branch on a reason enum and never on a message. The reason numbers equal
+`yodauth.Reason`'s and are never renumbered. An error that is not typed reaches the wire as a bare
+`internal`, because its text may name internals.
 
 The OAuth endpoints and `/.well-known/*` are plain HTTP routes the product mounts beside its
 ConnectRPC handlers.
